@@ -1,0 +1,12 @@
+/**
+ * Style entry point. Split by feature area; import order matters only where two
+ * files target the same selector (later wins), so keep the order below stable.
+ */
+@import "./base.css";
+@import "./layout.css";
+@import "./sessions.css";
+@import "./documents.css";
+@import "./chat.css";
+@import "./overlays.css";
+@import "./workspace.css";
+@import "./responsive.css";

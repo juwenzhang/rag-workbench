@@ -1,0 +1,35 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "ignoreFiles": ["**/dist/**", "**/node_modules/**"],
+  "rules": {
+    "at-rule-no-deprecated": true,
+    "color-hex-length": "short",
+    "custom-property-empty-line-before": null,
+    "custom-property-pattern": null,
+    "declaration-empty-line-before": null,
+    "declaration-block-single-line-max-declarations": null,
+    "import-notation": "string",
+    "media-feature-range-notation": null,
+    "no-descending-specificity": null,
+    "selector-class-pattern": [
+      "^[a-z][a-z0-9]*(-[a-z0-9]+)*(__?[a-z0-9-]+)?$|^status-[a-z_]+$",
+      {
+        "message": "Class names use kebab-case; 'status-*' mirrors the backend status enum (snake_case allowed there)."
+      }
+    ],
+    "selector-pseudo-class-no-unknown": [
+      true,
+      {
+        "ignorePseudoClasses": ["global", "deep", "has"]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["**/styles/index.css"],
+      "rules": {
+        "no-invalid-position-at-import-rule": null
+      }
+    }
+  ]
+}

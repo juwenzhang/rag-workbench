@@ -1,0 +1,101 @@
+import type { DocumentRecord } from "@rag/contracts";
+import { Eye, FileText, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
+import { fileKind, formatBytes, formatTime } from "../lib/format";
+import { isActive, pipelineProgress, stageLabel } from "../lib/pipeline";
+import { StatusBadge } from "./StatusBadge";
+
+export interface DocumentListProps {
+  documents: DocumentRecord[];
+  loading: boolean;
+  query: string;
+  onView: (document: DocumentRecord) => void;
+  onRetry: (id: string) => void;
+  onRemove: (document: DocumentRecord) => void;
+}
+
+export function DocumentList({ documents, loading, query, onView, onRetry, onRemove }: DocumentListProps) {
+  if (loading) {
+    return (
+      <div className="empty-docs">
+        <LoaderCircle size={17} className="spin" />
+        正在读取文档…
+      </div>
+    );
+  }
+
+  if (documents.length === 0) {
+    return (
+      <div className="empty-docs">
+        <FileText size={19} />
+        <span>{query ? "没有匹配文档" : "尚未添加文档"}</span>
+        <small>{query ? "试试其他关键词" : "上传资料后即可开始检索"}</small>
+      </div>
+    );
+  }
+
+  return (
+    <div className="document-list">
+      {documents.map((document) => {
+        const progress = pipelineProgress(document);
+        return (
+          <div className="document-row" key={document.id}>
+            <div className={`file-type type-${fileKind(document.filename).toLowerCase()}`}>
+              {fileKind(document.filename)}
+            </div>
+
+            <div className="document-copy">
+              <button
+                type="button"
+                className="document-name"
+                title={`查看 ${document.filename}`}
+                onClick={() => onView(document)}
+              >
+                {document.filename}
+              </button>
+              <div className="document-meta">
+                {formatBytes(document.byteSize)} ·{" "}
+                {document.chunkCount ? `${document.chunkCount} chunks` : formatTime(document.createdAt)}
+              </div>
+              <StatusBadge status={document.status} />
+              {isActive(document) && (
+                <div className="document-progress" title={`当前阶段：${stageLabel(document.indexStage)}`}>
+                  <span style={{ width: `${progress}%` }} />
+                </div>
+              )}
+              {document.status === "failed" && document.errorMessage && (
+                <div className="document-error" title={document.errorMessage}>
+                  {document.errorMessage}
+                </div>
+              )}
+            </div>
+
+            <div className="document-actions">
+              <button type="button" className="icon-button tiny" title="查看文档内容" onClick={() => onView(document)}>
+                <Eye size={13} />
+              </button>
+              {document.status === "failed" && (
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title="重新索引"
+                  onClick={() => onRetry(document.id)}
+                >
+                  <RefreshCw size={13} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon-button tiny danger-hover"
+                title="删除文档"
+                onClick={() => onRemove(document)}
+                disabled={document.status === "indexing" || document.status === "deleting"}
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

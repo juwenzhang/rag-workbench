@@ -1,0 +1,17 @@
+{
+  "editor.defaultFormatter": "biomejs.biome",
+  "biome.enabled": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.biome": "explicit"
+  },
+  "[css]": {
+    "editor.defaultFormatter": null,
+    "stylelint.validate": ["css"]
+  },
+  "editor.formatOnSave": true,
+  "eslint.enabled": false,
+  "stylelint.snippet": ["css"],
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true
+}

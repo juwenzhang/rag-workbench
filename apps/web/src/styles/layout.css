@@ -1,0 +1,396 @@
+/* App frame, sidebar chrome, topbar and page-level blocks. */
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  background: #f7f8fa;
+}
+
+.sidebar {
+  width: 296px;
+  flex: 0 0 296px;
+  min-height: 100vh;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 16px 14px;
+  border-right: 1px solid #e9ebf0;
+  background: rgb(255 255 255 / 88%);
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 1px 8px 23px;
+}
+
+.brand-mark {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(145deg, #907bff, #5c42c8);
+  border-radius: 13px;
+  box-shadow: 0 5px 14px rgb(90 66 195 / 25%);
+}
+
+.brand-name {
+  color: #222635;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.35px;
+}
+
+.brand-subtitle {
+  color: #9297a4;
+  font-family: "DM Mono", monospace;
+  font-size: 8.5px;
+  letter-spacing: 1.05px;
+  margin-top: 4px;
+}
+
+.muted-icon {
+  color: #979bab;
+}
+
+.sidebar-section-head {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  margin-bottom: 10px;
+  color: #656b7b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.section-count {
+  display: grid;
+  place-items: center;
+  height: 19px;
+  min-width: 19px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 6px;
+  color: #898e9c;
+  background: #f1f2f5;
+  font-size: 10px;
+}
+
+.sidebar-bottom {
+  border-top: 1px solid #eeeff3;
+  padding: 12px 4px 2px;
+}
+
+.service-health-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #777d8b;
+  font-size: 9px;
+}
+
+.service-health-row .icon-button {
+  margin-left: auto;
+}
+
+.health-dot {
+  width: 6px;
+  height: 6px;
+  display: inline-block;
+  flex: 0 0 6px;
+  background: #d7a345;
+  border-radius: 50%;
+}
+
+.health-dot.online {
+  background: #2cb48c;
+  box-shadow: 0 0 0 3px rgb(44 180 140 / 11%);
+}
+
+.health-dot.offline {
+  background: #dc777b;
+}
+
+.infra-caption {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  color: #a2a6b1;
+  font-size: 9px;
+}
+
+.main-panel {
+  min-width: 0;
+  flex: 1;
+}
+
+.topbar {
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 44px;
+  background: rgb(255 255 255 / 72%);
+  border-bottom: 1px solid #ebedf1;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #a0a4b0;
+  font-size: 11.5px;
+}
+
+.breadcrumb strong {
+  color: #444a59;
+  font-weight: 700;
+}
+
+.crumb-divider {
+  color: #d1d3db;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.model-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid #e9ebef;
+  background: #fff;
+  border-radius: 8px;
+  color: #777d8a;
+  font-size: 9px;
+}
+
+.model-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.deepseek-dot {
+  background: #5a9dff;
+}
+
+.ollama-dot {
+  background: #2ab88c;
+}
+
+.pill-divider {
+  width: 1px;
+  height: 12px;
+  background: #e6e8ee;
+  margin: 0 3px;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid #e8eaf0;
+  background: #fff;
+  color: #858a99;
+  border-radius: 8px;
+  transition: 0.15s ease;
+}
+
+.icon-button:hover:not(:disabled) {
+  color: #5e4ac4;
+  border-color: #d4cdfa;
+  background: #f8f6ff;
+}
+
+.icon-button.tiny {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: transparent;
+}
+
+.icon-button.danger-hover:hover:not(:disabled) {
+  color: #ca4c57;
+  background: #fff1f2;
+}
+
+.main-content {
+  width: min(1360px, 100%);
+  margin: 0 auto;
+  padding: 38px 44px 26px;
+}
+
+.page-intro {
+  margin-bottom: 28px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #8170d7;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 1.1px;
+  font-weight: 500;
+}
+
+.eyebrow-dot {
+  width: 5px;
+  height: 5px;
+  background: #8272e5;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #e9e5ff;
+}
+
+.page-intro h1 {
+  margin: 15px 0 10px;
+  color: #282b39;
+  font-size: clamp(30px, 3.4vw, 42px);
+  line-height: 1.16;
+  letter-spacing: -1.6px;
+  font-weight: 700;
+}
+
+.page-intro h1 span {
+  color: #7564d5;
+}
+
+.page-intro p {
+  margin: 0;
+  color: #969aa7;
+  font-size: 13px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.stat-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid #ebedf2;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 86%);
+  box-shadow: 0 2px 6px rgb(31 35 53 / 1.5%);
+}
+
+.stat-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+}
+
+.stat-icon.purple {
+  color: #7462d3;
+  background: #f0edff;
+}
+
+.stat-icon.blue {
+  color: #568cdb;
+  background: #edf4ff;
+}
+
+.stat-icon.amber {
+  color: #c18d31;
+  background: #fff6e5;
+}
+
+.stat-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stat-copy span {
+  color: #9095a3;
+  font-size: 11px;
+}
+
+.stat-copy strong {
+  color: #323746;
+  font-family: "DM Mono", monospace;
+  font-size: 27px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.9px;
+}
+
+.stat-copy strong small {
+  color: #969ba7;
+  font-family: "DM Sans", sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.stat-foot {
+  align-self: flex-start;
+  margin-left: auto;
+  color: #b0b3be;
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border: 1px solid;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.notice-success {
+  color: #187e64;
+  background: #effaf5;
+  border-color: #d9f2e6;
+}
+
+.notice-error {
+  color: #b94e59;
+  background: #fff4f4;
+  border-color: #f7dfe0;
+}
+
+.notice > span:nth-child(2) {
+  flex: 1;
+}
+
+.notice .icon-button {
+  background: transparent;
+}
+
+.page-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 18px 2px 0;
+  color: #b0b4bf;
+  font-family: "DM Mono", monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.45px;
+}

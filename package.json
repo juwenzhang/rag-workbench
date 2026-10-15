@@ -1,0 +1,29 @@
+{
+  "name": "rag-workbench",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @rag/contracts build && concurrently -k -n api,web -c blue,green \"pnpm --filter @rag/api dev\" \"pnpm --filter @rag/web dev\"",
+    "build": "pnpm --filter @rag/contracts build && pnpm --filter @rag/api build && pnpm --filter @rag/web build",
+    "typecheck": "pnpm --filter @rag/contracts build && pnpm --filter @rag/api typecheck && pnpm --filter @rag/web typecheck",
+    "test": "pnpm --filter @rag/contracts build && pnpm --filter @rag/api test",
+    "lint": "pnpm lint:js && pnpm lint:css",
+    "lint:js": "biome check .",
+    "lint:css": "stylelint \"apps/web/src/**/*.css\"",
+    "lint:fix": "biome check --write . && stylelint \"apps/web/src/**/*.css\" --fix",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "verify": "pnpm typecheck && pnpm test && pnpm lint"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "concurrently": "^9.2.1",
+    "stylelint": "^17.16.0",
+    "stylelint-config-standard": "^40.0.0",
+    "typescript": "^5.9.2"
+  }
+}

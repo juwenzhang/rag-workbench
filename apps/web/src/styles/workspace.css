@@ -1,0 +1,204 @@
+/* Workspace (knowledge base) switcher in the sidebar. */
+
+.workspace-switcher {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.workspace-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  background: #f7f7fa;
+  border: 1px solid #efeff4;
+  border-radius: 12px;
+  text-align: left;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease;
+}
+
+.workspace-selector:hover {
+  border-color: #d9d1fb;
+  background: #f4f1ff;
+}
+
+.workspace-avatar {
+  width: 31px;
+  height: 31px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 31px;
+  border-radius: 9px;
+  background: #e8e4ff;
+  color: #6550cc;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.workspace-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.workspace-copy strong {
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.workspace-copy span {
+  color: #9297a4;
+  font-size: 10px;
+}
+
+.workspace-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  padding: 10px;
+  border: 1px solid #e7e3f8;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 16px 34px rgb(40 32 80 / 12%);
+  animation: fade-in 0.14s ease;
+}
+
+.workspace-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px 8px;
+  color: #8b8f9d;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.workspace-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.workspace-menu-empty {
+  padding: 8px 6px;
+  color: #9aa0ad;
+  font-size: 10.5px;
+}
+
+.workspace-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.workspace-option:hover {
+  background: #f6f5fb;
+}
+
+.workspace-option-active {
+  background: #f3f0ff;
+}
+
+.workspace-option-icon {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  border-radius: 8px;
+  color: #8f82cf;
+  background: #f0edfa;
+}
+
+.workspace-option-active .workspace-option-icon {
+  color: #fff;
+  background: #7a67d8;
+}
+
+.workspace-option-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.workspace-option-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #3d4252;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.workspace-option-copy small {
+  color: #989daa;
+  font-size: 9.5px;
+}
+
+.workspace-option-check {
+  color: #6c5ac9;
+}
+
+.workspace-create-trigger {
+  margin: 9px 0 0;
+}
+
+.workspace-create {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.workspace-create input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #e5e7ee;
+  border-radius: 9px;
+  background: #fcfcfe;
+  color: #3c4152;
+  font-size: 11.5px;
+  outline: 0;
+}
+
+.workspace-create input:focus {
+  border-color: #c3b8f8;
+  background: #fff;
+}
+
+.workspace-create-save {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: #6e5bd4;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.workspace-create-save:disabled {
+  background: #bfb7ed;
+}
+
+.eyebrow-scope {
+  color: #a49ad9;
+}

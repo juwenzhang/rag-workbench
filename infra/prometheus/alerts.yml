@@ -1,0 +1,68 @@
+groups:
+  - name: rag-workbench
+    rules:
+      # Availability: if either process stops answering scrapes, nothing else matters.
+      - alert: ServiceDown
+        expr: up{job=~"rag-api|rag-worker"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} is not being scraped"
+          description: "Prometheus has failed to scrape {{ $labels.job }} for 2 minutes."
+
+      # Latency: p95 over 30s sustained is a real user problem, not a spike.
+      - alert: ChatSlowP95
+        expr: histogram_quantile(0.95, rate(rag_chat_duration_ms_bucket[5m])) > 30000
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Chat p95 latency above 30s"
+          description: "p95 of /api/chat is {{ $value | humanizeDuration }} over the last 5 minutes."
+
+      - alert: ChatErrorRate
+        expr: rate(rag_chat_total{status="error"}[5m]) / clamp_min(rate(rag_chat_total[5m]), 0.0001) > 0.1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than 10% of chat turns fail"
+
+      # Queue: a growing backlog means the workers cannot keep up with uploads.
+      - alert: IndexQueueBacklog
+        expr: rag_queue_depth{state="waiting"} > 25
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Index queue backlog of {{ $value }} jobs"
+          description: "Uploads are arriving faster than they are indexed. Consider INDEX_CONCURRENCY or another replica."
+
+      - alert: IndexJobsFailing
+        expr: increase(rag_index_jobs_total{result="failed"}[15m]) > 3
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Repeated indexing failures"
+
+      # Saturation: the pool is the first thing to run out under load.
+      - alert: DbPoolSaturated
+        expr: rag_db_pool_utilization > 0.9
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Connection pool {{ $value | humanizePercentage }} in use"
+          description: "Raise DB_POOL_MAX only after checking Postgres max_connections, or reduce per-request queries."
+
+      # Node health: these two catch the failures that look like 'it got slow'.
+      - alert: EventLoopBlocked
+        expr: nodejs_eventloop_lag_seconds > 0.5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Event loop lagging by {{ $value }}s"
+
+      - alert: CacheNotHitting
+        expr: rag_cache_hit_ratio{layer="embedding"} < 0.05 and sum(rate(rag_chat_total[30m])) > 0
+        for: 30m
+        labels: { severity: info }
+        annotations:
+          summary: "Embedding cache hit ratio is near zero"
+          description: "Questions rarely repeat, so the cache may not be earning its memory."
