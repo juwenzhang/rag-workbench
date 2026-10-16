@@ -1,6 +1,6 @@
 .PHONY: up down logs test build typecheck reset-knowledge db-migrate db-generate lint verify
 up:
-	docker compose up --build
+	docker compose up --build -d
 
 down:
 	docker compose down

@@ -199,10 +199,15 @@ export default function App() {
   }, [refreshHealth]);
 
   const hasPending = documents.some(isActive);
+  /**
+   * Must be an interval, not a timeout: `hasPending` is a boolean, so it stays
+   * `true` across refreshes and the effect would not re-run — a one-shot timer
+   * fires exactly once and then polling dies, leaving the UI frozen mid-pipeline.
+   */
   useEffect(() => {
     if (!hasPending) return;
-    const timer = window.setTimeout(() => void refreshDocuments(), 1800);
-    return () => window.clearTimeout(timer);
+    const timer = window.setInterval(() => void refreshDocuments(), 1800);
+    return () => window.clearInterval(timer);
   }, [hasPending, refreshDocuments]);
 
   const readyCount = documents.filter((doc) => doc.status === "ready").length;
@@ -222,7 +227,12 @@ export default function App() {
     setIsUploading(true);
     try {
       const result = await api.upload(file);
-      setNotice({ kind: "success", text: `${result.document.filename} 已加入索引队列` });
+      // Instant upload: identical bytes already existed, so nothing was re-indexed.
+      setNotice(
+        result.deduplicated
+          ? { kind: "success", text: `「${result.document.filename}」内容重复，已秒传复用，未重复解析` }
+          : { kind: "success", text: `${result.document.filename} 已加入索引队列` },
+      );
       await refreshDocuments();
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "上传失败" });

@@ -71,6 +71,11 @@ export const documentContentSchema = z.object({
 export const uploadResponseSchema = z.object({
   document: documentRecordSchema,
   message: z.string(),
+  /**
+   * True when identical bytes already existed in this knowledge base: the upload
+   * was skipped ("秒传") and `document` is the pre-existing row.
+   */
+  deduplicated: z.boolean().optional(),
 });
 
 export const chatHistoryItemSchema = z.object({

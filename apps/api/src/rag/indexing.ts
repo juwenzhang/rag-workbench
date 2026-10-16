@@ -179,6 +179,7 @@ export async function createQueuedDocument(input: {
   mediaType: string;
   byteSize: number;
   content: string;
+  contentHash: string;
 }): Promise<string> {
   const id = randomUUID();
   // Metadata row and text row are written together: a document without its text
@@ -191,6 +192,7 @@ export async function createQueuedDocument(input: {
       mediaType: input.mediaType,
       byteSize: input.byteSize,
       status: "queued",
+      contentHash: input.contentHash,
     });
     await tx.insert(documentContents).values({ documentId: id, content: input.content });
   });

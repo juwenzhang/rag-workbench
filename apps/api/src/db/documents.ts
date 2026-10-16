@@ -58,6 +58,21 @@ export async function getDocument(id: string, workspaceId?: string): Promise<Doc
   return result.rows[0] ? toRecord(result.rows[0]) : null;
 }
 
+/**
+ * Instant-upload lookup: are these exact bytes already indexed in this base?
+ * Only live rows count, so a failed document can still be re-uploaded under the
+ * same hash instead of being blocked by its own leftover row.
+ */
+export async function findDocumentByHash(workspaceId: string, contentHash: string): Promise<DocumentRecord | null> {
+  const result = await pool.query<DocumentRow>(
+    `SELECT ${publicColumns} FROM documents
+     WHERE workspace_id = $1 AND content_hash = $2 AND status IN ('queued', 'indexing', 'ready')
+     LIMIT 1`,
+    [workspaceId, contentHash],
+  );
+  return result.rows[0] ? toRecord(result.rows[0]) : null;
+}
+
 export async function retryDocument(id: string, workspaceId: string): Promise<DocumentRecord | null> {
   const result = await pool.query<DocumentRow>(
     `UPDATE documents SET status = 'queued', index_stage = 'queued', index_stage_at = NOW(), chunk_total = 0, chunk_done = 0, error_message = NULL, updated_at = NOW() WHERE id = $1 AND workspace_id = $2 AND status = 'failed' RETURNING ${publicColumns}`,

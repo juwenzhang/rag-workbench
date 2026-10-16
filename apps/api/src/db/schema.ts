@@ -48,11 +48,19 @@ export const documents = pgTable(
     indexStageAt: timestamp("index_stage_at", { withTimezone: true }).notNull().defaultNow(),
     chunkTotal: integer("chunk_total").notNull().default(0),
     chunkDone: integer("chunk_done").notNull().default(0),
+    /**
+     * SHA-256 of the raw uploaded bytes. Lets an identical file be recognised
+     * before any parsing happens, so re-uploads are answered instantly ("秒传")
+     * instead of being parsed, chunked and embedded a second time.
+     */
+    contentHash: text("content_hash"),
   },
   (table) => [
     index("documents_status_created_idx").on(table.status, table.createdAt),
     index("documents_index_stage_idx").on(table.indexStage),
     index("documents_workspace_status_idx").on(table.workspaceId, table.status),
+    // Dedup lookup: have these exact bytes already been indexed in this base?
+    index("documents_workspace_content_hash_idx").on(table.workspaceId, table.contentHash),
     check("documents_byte_size_check", sql`${table.byteSize} >= 0`),
     check("documents_chunk_count_check", sql`${table.chunkCount} >= 0`),
     check("documents_attempt_count_check", sql`${table.attemptCount} >= 0`),

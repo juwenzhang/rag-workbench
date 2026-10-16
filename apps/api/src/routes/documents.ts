@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto";
 import type { MultipartFile } from "@fastify/multipart";
 import type { DocumentChunk } from "@rag/contracts";
 import type { FastifyInstance } from "fastify";
 import { env } from "../config/env.js";
-import { getDocument, getDocumentText, listDocuments, retryDocument } from "../db/documents.js";
+import { findDocumentByHash, getDocument, getDocumentText, listDocuments, retryDocument } from "../db/documents.js";
 import { pool } from "../db/pool.js";
 import { EmptyDocumentError, parserRegistry, UnsupportedDocumentTypeError } from "../documents/parsers.js";
 import { cancelIndexJob, enqueueIndexJob } from "../queue/index.js";
@@ -22,6 +23,15 @@ function safeFilename(input: string): string {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+
+/**
+ * Postgres unique-violation. Reached when two identical uploads race past the
+ * dedup lookup and the partial unique index rejects the second insert — the
+ * loser should answer with the row that won rather than with a 500.
+ */
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "23505";
+}
 
 export async function registerDocumentRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/documents", async (request) => {
@@ -53,7 +63,28 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
       return reply.code(413).send({ error: "upload_limit_exceeded", message, requestId: request.id });
     }
 
+    // Hash the raw bytes before anything expensive, so an identical file can be
+    // answered instantly — no parse, no chunking, no embedding ("秒传").
+    const contentHash = createHash("sha256").update(buffer).digest("hex");
+    let workspaceId = "";
+
     try {
+      const workspace = await activeWorkspace(request);
+      workspaceId = workspace.id;
+
+      const existing = await findDocumentByHash(workspace.id, contentHash);
+      if (existing) {
+        request.log.info(
+          { event: "document.deduplicated", documentId: existing.id, workspaceId: workspace.id, filename, contentHash },
+          "Upload matched an existing document by content hash",
+        );
+        return reply.code(200).send({
+          document: existing,
+          message: `「${existing.filename}」已经在这个知识库里了，已直接复用，无需重新解析和向量化。`,
+          deduplicated: true,
+        });
+      }
+
       const parsed = await parserRegistry.parse(filename, buffer);
       if (parsed.text.length > 1_500_000) {
         return reply.code(413).send({
@@ -63,13 +94,13 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
         });
       }
 
-      const workspace = await activeWorkspace(request);
       const id = await createQueuedDocument({
         workspaceId: workspace.id,
         filename,
         mediaType: parsed.mediaType,
         byteSize: buffer.byteLength,
         content: parsed.text,
+        contentHash,
       });
       const document = await getDocument(id, workspace.id);
       if (!document) throw new Error("The document row could not be loaded after insert.");
@@ -82,8 +113,21 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
         { event: "document.uploaded", documentId: id, workspaceId: workspace.id, filename, bytes: buffer.byteLength },
         "Document accepted for indexing",
       );
-      return reply.code(202).send({ document, message: "Upload accepted. Indexing runs in the background." });
+      return reply
+        .code(202)
+        .send({ document, message: "Upload accepted. Indexing runs in the background.", deduplicated: false });
     } catch (error) {
+      // A concurrent identical upload won the race: answer with its row.
+      if (isUniqueViolation(error) && workspaceId) {
+        const winner = await findDocumentByHash(workspaceId, contentHash).catch(() => null);
+        if (winner) {
+          return reply.code(200).send({
+            document: winner,
+            message: `「${winner.filename}」已经在这个知识库里了，已直接复用。`,
+            deduplicated: true,
+          });
+        }
+      }
       if (error instanceof UnsupportedDocumentTypeError) {
         return reply
           .code(415)

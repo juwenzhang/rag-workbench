@@ -9,7 +9,8 @@
       "!**/.vite",
       "!pnpm-lock.yaml",
       "!docs",
-      "!**/*.css"
+      "!**/*.css",
+      "!**/drizzle/meta/**"
     ]
   },
   "formatter": {
