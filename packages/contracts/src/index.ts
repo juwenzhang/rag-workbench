@@ -105,6 +105,11 @@ export const sourceSchema = z.object({
   chunkIndex: z.number().int().nonnegative(),
   label: z.string(),
   excerpt: z.string(),
+  /**
+   * Set when the cited document has since been deleted. The answer keeps its
+   * citation for the record, but the source can no longer be opened.
+   */
+  missing: z.boolean().optional(),
 });
 
 /** Durable fact distilled from earlier turns and replayed into every later prompt. */

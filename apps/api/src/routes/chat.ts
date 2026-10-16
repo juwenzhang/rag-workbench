@@ -4,7 +4,16 @@ import { StringOutputParser } from "@langchain/core/output_parsers";
 import { ChatPromptTemplate, MessagesPlaceholder } from "@langchain/core/prompts";
 import { type ChatSource, chatRequestSchema, providerMeta, type StoredChatMessage } from "@rag/contracts";
 import type { FastifyInstance } from "fastify";
-import { answerCacheKey, invalidateSessionList, readAnswerCache, writeAnswerCache } from "../cache/keys.js";
+import {
+  acquireAnswerLock,
+  answerCacheKey,
+  awaitCachedAnswer,
+  invalidateSessionList,
+  readAnswerCache,
+  readWorkspaceRev,
+  releaseAnswerLock,
+  writeAnswerCache,
+} from "../cache/keys.js";
 import { cacheStats } from "../cache/redis.js";
 import { env } from "../config/env.js";
 import { listReadyDocumentIds } from "../db/documents.js";
@@ -239,6 +248,9 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
       });
     }
 
+    // Set while this request owns the generation lock for an answer key, cleared
+    // on release. Declared outside the try so catch can always release it.
+    let heldAnswerKey: string | null = null;
     const start = performance.now();
     try {
       // Short-term window: verbatim recent turns; long-term: summary + facts.
@@ -251,46 +263,69 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
       // it would freeze one particular phrasing of the answer.
       const mode: RerankerMode = env.RERANKER_MODE;
       const candidateK = Math.max(env.RETRIEVAL_TOP_K, env.RETRIEVAL_CANDIDATE_K);
-      const cacheable = env.CACHE_ENABLED && env.CHAT_TONE === "professional";
-      const answerKey = cacheable
-        ? answerCacheKey({
-            workspaceId: workspace.id,
-            provider: selection.provider,
-            model: selection.model,
-            question,
-            history: historyWindow.map((message) => `${message.role}:${message.content}`),
-            memory: longTerm.summary,
-            rerankMode: mode,
-            topK: env.RETRIEVAL_TOP_K,
-            candidateK: candidateK,
-          })
-        : null;
+      const cacheWanted = env.CACHE_ENABLED && env.CHAT_TONE === "professional";
+      // The document-set generation keeps answers honest: once a document is
+      // indexed or deleted, earlier answers for this base are retired. A null
+      // generation means Redis is unreachable, so caching is skipped entirely
+      // rather than risking an answer built from a stale document set.
+      const workspaceRev = cacheWanted ? await readWorkspaceRev(workspace.id) : null;
+      const cacheable = cacheWanted && workspaceRev !== null;
+      const answerKey =
+        cacheable && workspaceRev !== null
+          ? answerCacheKey({
+              workspaceId: workspace.id,
+              provider: selection.provider,
+              model: selection.model,
+              question,
+              history: historyWindow.map((message) => `${message.role}:${message.content}`),
+              memory: longTerm.summary,
+              facts: longTerm.facts,
+              rerankMode: mode,
+              topK: env.RETRIEVAL_TOP_K,
+              candidateK: candidateK,
+              rev: workspaceRev,
+            })
+          : null;
+
+      /**
+       * Replay a cached answer: written to history exactly like a freshly generated
+       * turn, emitted as one chunk when streaming, and its envelope echoed back.
+       */
+      const serveFromCache = async (cached: CachedAnswer) => {
+        await appendMessage({
+          sessionId: session.id,
+          role: "assistant",
+          content: cached.answer,
+          workspaceId: workspace.id,
+          sources: cached.sources,
+        });
+        request.log.info(
+          { event: "rag.chat.cache_hit", requestId: request.id, sessionId: session.id },
+          "Answer served from cache",
+        );
+        cacheStats.answerHits += 1;
+        chatTotal.inc({ status: "ok", cache: "hit" });
+        chatDuration.observe({ status: "ok" }, Math.round(performance.now() - start));
+        run.finish({ answer: cached.answer });
+        // A cached answer is already complete: emit it as one chunk, then finish.
+        if (wantsStream) {
+          beginStream();
+          emit({ type: "token", text: cached.answer });
+        }
+        return send({ ...cached.envelope });
+      };
 
       if (answerKey) {
         const cached = await readAnswerCache<CachedAnswer>(answerKey);
-        if (cached) {
-          // Replay the answer into history so the conversation stays complete.
-          await appendMessage({
-            sessionId: session.id,
-            role: "assistant",
-            content: cached.answer,
-            workspaceId: workspace.id,
-            sources: cached.sources,
-          });
-          request.log.info(
-            { event: "rag.chat.cache_hit", requestId: request.id, sessionId: session.id },
-            "Answer served from cache",
-          );
-          cacheStats.answerHits += 1;
-          chatTotal.inc({ status: "ok", cache: "hit" });
-          chatDuration.observe({ status: "ok" }, Math.round(performance.now() - start));
-          run.finish({ answer: cached.answer });
-          // A cached answer is already complete: emit it as one chunk, then finish.
-          if (wantsStream) {
-            beginStream();
-            emit({ type: "token", text: cached.answer });
-          }
-          return send({ ...cached.envelope });
+        if (cached) return serveFromCache(cached);
+
+        // Stampede guard: if a peer is already generating this exact answer, wait
+        // briefly for its result rather than paying for a second generation.
+        if (await acquireAnswerLock(answerKey, 60_000)) {
+          heldAnswerKey = answerKey;
+        } else {
+          const shared = await awaitCachedAnswer<CachedAnswer>(answerKey, 2_000);
+          if (shared) return serveFromCache(shared);
         }
       }
 
@@ -478,6 +513,11 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
       };
       // A half-generated answer must never enter the cache: the client left early.
       if (answerKey && !clientGone) await writeAnswerCache(answerKey, { answer, sources, envelope });
+      // Released only after the cache is filled, so a waiting peer picks it up.
+      if (heldAnswerKey) {
+        await releaseAnswerLock(heldAnswerKey);
+        heldAnswerKey = null;
+      }
       cacheStats.answerMisses += 1;
       chatTotal.inc({ status: "ok", cache: "miss" });
       retrievalSources.observe(usableDocs.length);
@@ -488,6 +528,11 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
       return send({ ...envelope });
     } catch (error) {
       stopHeartbeat();
+      // Never leave peers waiting on a generation that failed.
+      if (heldAnswerKey) {
+        await releaseAnswerLock(heldAnswerKey);
+        heldAnswerKey = null;
+      }
       request.log.error({ err: error, requestId: request.id, sessionId: session.id }, "RAG chat failed");
       chatTotal.inc({ status: "error", cache: "miss" });
       run.finish({ error });

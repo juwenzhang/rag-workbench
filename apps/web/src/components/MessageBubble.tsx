@@ -50,19 +50,34 @@ export function MessageBubble({
               )}
             </div>
             <div className="source-citation-list">
-              {message.sources.map((source) => (
-                <button
-                  type="button"
-                  key={`${source.documentId}-${source.chunkIndex}-${source.label}`}
-                  className="source-citation"
-                  onClick={() => onOpenSource(source)}
-                >
-                  <File size={13} />
-                  <span>{source.filename}</span>
-                  <b>[{source.label}]</b>
-                  <ArrowUp size={11} className="citation-open" />
-                </button>
-              ))}
+              {message.sources.map((source) =>
+                // A source whose document was deleted stays visible for the record,
+                // but must not look clickable.
+                source.missing ? (
+                  <span
+                    key={`${source.documentId}-${source.chunkIndex}-${source.label}`}
+                    className="source-citation source-citation-missing"
+                    title="引用的文档已被删除"
+                  >
+                    <File size={13} />
+                    <span>{source.filename}</span>
+                    <b>[{source.label}]</b>
+                    <em>已删除</em>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    key={`${source.documentId}-${source.chunkIndex}-${source.label}`}
+                    className="source-citation"
+                    onClick={() => onOpenSource(source)}
+                  >
+                    <File size={13} />
+                    <span>{source.filename}</span>
+                    <b>[{source.label}]</b>
+                    <ArrowUp size={11} className="citation-open" />
+                  </button>
+                ),
+              )}
             </div>
           </div>
         )}

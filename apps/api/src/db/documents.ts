@@ -63,12 +63,16 @@ export async function getDocument(id: string, workspaceId?: string): Promise<Doc
  * Only live rows count, so a failed document can still be re-uploaded under the
  * same hash instead of being blocked by its own leftover row.
  */
-export async function findDocumentByHash(workspaceId: string, contentHash: string): Promise<DocumentRecord | null> {
+export async function findDocumentByHash(workspaceId: string, hash: string): Promise<DocumentRecord | null> {
   const result = await pool.query<DocumentRow>(
+    // Either key can match: the byte hash (exact re-upload) or the text hash
+    // (same content, possibly different bytes / uploaded before hashing existed).
     `SELECT ${publicColumns} FROM documents
-     WHERE workspace_id = $1 AND content_hash = $2 AND status IN ('queued', 'indexing', 'ready')
+     WHERE workspace_id = $1
+       AND status IN ('queued', 'indexing', 'ready')
+       AND (content_hash = $2::text OR text_hash = $2::text)
      LIMIT 1`,
-    [workspaceId, contentHash],
+    [workspaceId, hash],
   );
   return result.rows[0] ? toRecord(result.rows[0]) : null;
 }
@@ -85,6 +89,30 @@ export async function retryDocument(id: string, workspaceId: string): Promise<Do
 export async function listDocumentIds(workspaceId: string): Promise<string[]> {
   const result = await pool.query<{ id: string }>(`SELECT id FROM documents WHERE workspace_id = $1`, [workspaceId]);
   return result.rows.map((row) => row.id);
+}
+
+/**
+ * Deleting a document would otherwise leave dangling citations in older answers.
+ * History is not rewritten — the source stays for the record and is flagged, so
+ * the UI can say it is gone instead of failing when someone clicks it.
+ */
+export async function markSourcesMissing(documentId: string, workspaceId: string): Promise<void> {
+  await pool.query(
+    // $1 needs an explicit ::text cast: jsonb_build_object() takes "any", so
+    // Postgres cannot infer the parameter type and rejects the statement.
+    `UPDATE chat_messages
+     SET sources = (
+       SELECT COALESCE(jsonb_agg(
+         CASE WHEN elem->>'documentId' = $1::text
+              THEN jsonb_set(elem, '{missing}', 'true'::jsonb)
+              ELSE elem END
+       ), '[]'::jsonb)
+       FROM jsonb_array_elements(sources) AS elem
+     )
+     WHERE workspace_id = $2
+       AND sources @> jsonb_build_array(jsonb_build_object('documentId', $1::text))`,
+    [documentId, workspaceId],
+  );
 }
 
 /** Move a document to the next pipeline stage so the UI can render live progress. */

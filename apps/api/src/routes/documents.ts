@@ -2,8 +2,16 @@ import { createHash } from "node:crypto";
 import type { MultipartFile } from "@fastify/multipart";
 import type { DocumentChunk } from "@rag/contracts";
 import type { FastifyInstance } from "fastify";
+import { bumpWorkspaceRev } from "../cache/keys.js";
 import { env } from "../config/env.js";
-import { findDocumentByHash, getDocument, getDocumentText, listDocuments, retryDocument } from "../db/documents.js";
+import {
+  findDocumentByHash,
+  getDocument,
+  getDocumentText,
+  listDocuments,
+  markSourcesMissing,
+  retryDocument,
+} from "../db/documents.js";
 import { pool } from "../db/pool.js";
 import { EmptyDocumentError, parserRegistry, UnsupportedDocumentTypeError } from "../documents/parsers.js";
 import { cancelIndexJob, enqueueIndexJob } from "../queue/index.js";
@@ -66,6 +74,7 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
     // Hash the raw bytes before anything expensive, so an identical file can be
     // answered instantly — no parse, no chunking, no embedding ("秒传").
     const contentHash = createHash("sha256").update(buffer).digest("hex");
+    let textHash = "";
     let workspaceId = "";
 
     try {
@@ -94,6 +103,31 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
         });
       }
 
+      /**
+       * Hash the parsed text as well. Raw bytes are never retained, so this is the
+       * only key that can recognise documents uploaded before hashing existed —
+       * and it still saves the expensive half (chunking + embedding).
+       */
+      textHash = createHash("sha256").update(parsed.text).digest("hex");
+      const existingByText = await findDocumentByHash(workspace.id, textHash);
+      if (existingByText) {
+        request.log.info(
+          {
+            event: "document.deduplicated",
+            documentId: existingByText.id,
+            workspaceId: workspace.id,
+            filename,
+            textHash,
+          },
+          "Upload matched an existing document by text hash",
+        );
+        return reply.code(200).send({
+          document: existingByText,
+          message: `「${existingByText.filename}」的内容已经在这个知识库里了，已直接复用，无需重新向量化。`,
+          deduplicated: true,
+        });
+      }
+
       const id = await createQueuedDocument({
         workspaceId: workspace.id,
         filename,
@@ -101,6 +135,7 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
         byteSize: buffer.byteLength,
         content: parsed.text,
         contentHash,
+        textHash,
       });
       const document = await getDocument(id, workspace.id);
       if (!document) throw new Error("The document row could not be loaded after insert.");
@@ -119,7 +154,9 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
     } catch (error) {
       // A concurrent identical upload won the race: answer with its row.
       if (isUniqueViolation(error) && workspaceId) {
-        const winner = await findDocumentByHash(workspaceId, contentHash).catch(() => null);
+        const winner =
+          (await findDocumentByHash(workspaceId, contentHash).catch(() => null)) ??
+          (textHash ? await findDocumentByHash(workspaceId, textHash).catch(() => null) : null);
         if (winner) {
           return reply.code(200).send({
             document: winner,
@@ -249,6 +286,10 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
     try {
       await deleteVectorsForDocument(id, workspace.id);
       await pool.query(`DELETE FROM documents WHERE id = $1 AND workspace_id = $2`, [id, workspace.id]);
+      // Its chunks are gone: retire cached answers that still cite this document,
+      // and flag the citations older answers already recorded.
+      await bumpWorkspaceRev(workspace.id);
+      await markSourcesMissing(id, workspace.id);
       return reply.code(204).send();
     } catch (error) {
       request.log.error({ err: error, documentId: id }, "Document vector deletion failed");

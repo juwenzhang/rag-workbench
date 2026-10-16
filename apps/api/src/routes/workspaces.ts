@@ -18,12 +18,17 @@ export async function registerWorkspaceRoutes(app: FastifyInstance): Promise<voi
   // Always non-empty: an owner gets a default base created on first contact.
   app.get("/api/workspaces", async (request) => {
     const owner = ownerOf(request);
-    await ensureDefaultWorkspace(owner);
-    await invalidateWorkspaceList(owner);
     const key = listCacheKeys.workspaces(owner);
+    /**
+     * Read the cache first. The default base is only created on a miss, when the
+     * list is empty anyway — so there is nothing stale to drop. Invalidating on
+     * every read (as before) deleted the key moments before reading it back, so
+     * this cache could never register a hit.
+     */
     const cached = await readListCache<{ workspaces: Workspace[] }>(key);
-    if (cached) return cached;
+    if (cached && cached.workspaces.length > 0) return cached;
 
+    await ensureDefaultWorkspace(owner);
     const payload = { workspaces: await listWorkspaces(owner) };
     await writeListCache(key, payload);
     return payload;

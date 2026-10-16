@@ -43,6 +43,22 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Cache-only instance. Separate from the broker on purpose: this one may evict
+  # and is capped, so a growing cache can never starve the queue of memory.
+  redis-cache:
+    image: redis:7-alpine
+    command:
+      - redis-server
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - ${REDIS_CACHE_MAXMEMORY:-512mb}
+      - --maxmemory-policy
+      - allkeys-lru
+    ports:
+      - "${REDIS_CACHE_PORT:-6380}:6379"
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.5.0
     command:
@@ -116,6 +132,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgres://rag:${POSTGRES_PASSWORD:-rag_dev_password}@postgres:5432/rag_workbench
       REDIS_URL: redis://redis:6379
+      CACHE_REDIS_URL: ${CACHE_REDIS_URL:-redis://redis-cache:6379}
       # Bull Board (GET /admin/queues) Basic Auth. User is "admin"; the password is
       # this token. Must be >= 8 chars or the API fails env validation and won't start.
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-rag-admin-123}
@@ -162,6 +179,7 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgres://rag:${POSTGRES_PASSWORD:-rag_dev_password}@postgres:5432/rag_workbench
       REDIS_URL: redis://redis:6379
+      CACHE_REDIS_URL: ${CACHE_REDIS_URL:-redis://redis-cache:6379}
       QDRANT_URL: http://qdrant:6333
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-rag_workbench}
       OLLAMA_BASE_URL: http://ollama:11434

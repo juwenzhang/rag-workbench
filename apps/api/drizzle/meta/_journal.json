@@ -29,6 +29,13 @@
       "when": 1792185875379,
       "tag": "0003_dedup_content_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792187497655,
+      "tag": "0004_dedup_text_hash",
+      "breakpoints": true
     }
   ]
 }

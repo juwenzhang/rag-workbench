@@ -54,13 +54,20 @@ export const documents = pgTable(
      * instead of being parsed, chunked and embedded a second time.
      */
     contentHash: text("content_hash"),
+    /**
+     * SHA-256 of the normalised parsed text. This is the dedup key that can
+     * actually match everything: raw bytes are never retained, so documents
+     * uploaded before hashing existed can only be recognised by their text.
+     */
+    textHash: text("text_hash"),
   },
   (table) => [
     index("documents_status_created_idx").on(table.status, table.createdAt),
     index("documents_index_stage_idx").on(table.indexStage),
     index("documents_workspace_status_idx").on(table.workspaceId, table.status),
-    // Dedup lookup: have these exact bytes already been indexed in this base?
+    // Dedup lookups: exact bytes, or identical parsed text.
     index("documents_workspace_content_hash_idx").on(table.workspaceId, table.contentHash),
+    index("documents_workspace_text_hash_idx").on(table.workspaceId, table.textHash),
     check("documents_byte_size_check", sql`${table.byteSize} >= 0`),
     check("documents_chunk_count_check", sql`${table.chunkCount} >= 0`),
     check("documents_attempt_count_check", sql`${table.attemptCount} >= 0`),

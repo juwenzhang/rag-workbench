@@ -594,6 +594,30 @@
   background: #f5f2ff;
 }
 
+/* Cited document no longer exists: kept for the record, never clickable. */
+.source-citation-missing {
+  color: #a7aab5;
+  border-style: dashed;
+  border-color: #e4e6ec;
+  background: #fbfbfc;
+  cursor: default;
+}
+
+.source-citation-missing > span {
+  text-decoration: line-through;
+}
+
+.source-citation-missing > b {
+  color: #b9bcc5;
+}
+
+.source-citation-missing em {
+  color: #b9bcc5;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  font-style: normal;
+}
+
 .message-footnote {
   display: flex;
   align-items: center;

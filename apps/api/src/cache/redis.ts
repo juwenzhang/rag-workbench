@@ -5,7 +5,7 @@ import { env } from "../config/env.js";
  * Separate connection from the queue client: cache traffic must never wait
  * behind a blocking BullMQ command, and vice versa.
  */
-export const cacheRedis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
+export const cacheRedis = new Redis(env.CACHE_REDIS_URL ?? env.REDIS_URL, { maxRetriesPerRequest: 2 });
 
 cacheRedis.on("error", (error: Error) => {
   console.error(JSON.stringify({ event: "cache.redis_error", error: error.message }));
@@ -63,6 +63,15 @@ export async function cacheSetVector(key: string, vector: number[], ttlMs: numbe
     await cacheRedis.set(key, Buffer.from(new Float32Array(vector).buffer), "PX", ttlMs);
   } catch (error) {
     describeFailure("set_vector", error);
+  }
+}
+
+/** Monotonic counter used to retire a whole key namespace in one command. */
+export async function cacheIncr(key: string): Promise<void> {
+  try {
+    await cacheRedis.incr(key);
+  } catch (error) {
+    describeFailure("incr", error);
   }
 }
 

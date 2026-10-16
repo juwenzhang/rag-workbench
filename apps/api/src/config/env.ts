@@ -41,6 +41,13 @@ const envSchema = z.object({
   CHUNK_OVERLAP: z.coerce.number().int().min(0).max(1000).default(150),
   INDEX_BATCH_SIZE: z.coerce.number().int().min(1).max(128).default(32),
   REDIS_URL: z.string().default("redis://localhost:6379"),
+  /**
+   * Optional dedicated Redis for the cache. Unset means it shares the broker.
+   * In deployment it points at its own instance: the broker runs `noeviction`
+   * to protect queued jobs, so letting the cache grow there would eventually
+   * make Redis refuse writes and take the queue down with it.
+   */
+  CACHE_REDIS_URL: z.string().optional(),
   // How many documents one worker indexes at the same time.
   INDEX_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
   INDEX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),

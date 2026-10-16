@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { bumpWorkspaceRev } from "../cache/keys.js";
 import { env } from "../config/env.js";
 import { updateIndexStage } from "../db/documents.js";
 import { db, pool } from "../db/pool.js";
@@ -128,6 +129,9 @@ export async function indexDocument(job: IndexJob): Promise<void> {
       `UPDATE documents SET status = 'ready', index_stage = 'ready', index_stage_at = NOW(), chunk_count = $2, chunk_done = $2, chunk_total = $2, updated_at = NOW(), error_message = NULL WHERE id = $1`,
       [job.id, chunks.length],
     );
+    // The searchable set just grew: retire every cached answer for this base so
+    // the next question is answered with these chunks in scope.
+    await bumpWorkspaceRev(job.workspace_id);
 
     console.info(
       JSON.stringify({
@@ -180,6 +184,7 @@ export async function createQueuedDocument(input: {
   byteSize: number;
   content: string;
   contentHash: string;
+  textHash: string;
 }): Promise<string> {
   const id = randomUUID();
   // Metadata row and text row are written together: a document without its text
@@ -193,6 +198,7 @@ export async function createQueuedDocument(input: {
       byteSize: input.byteSize,
       status: "queued",
       contentHash: input.contentHash,
+      textHash: input.textHash,
     });
     await tx.insert(documentContents).values({ documentId: id, content: input.content });
   });
