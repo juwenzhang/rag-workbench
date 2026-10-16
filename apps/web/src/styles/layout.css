@@ -1,7 +1,9 @@
 /* App frame, sidebar chrome, topbar and page-level blocks. */
 
 .app-shell {
-  min-height: 100vh;
+  /* Fixed viewport shell: the page itself never scrolls, only the panels do. */
+  height: 100vh;
+  overflow: hidden;
   display: flex;
   background: #f7f8fa;
 }
@@ -9,15 +11,45 @@
 .sidebar {
   width: 296px;
   flex: 0 0 296px;
-  min-height: 100vh;
-  position: sticky;
-  top: 0;
   height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
   padding: 22px 16px 14px;
   border-right: 1px solid #e9ebf0;
   background: rgb(255 255 255 / 88%);
+}
+
+/* Knowledge-base counters live in the sidebar so they never squeeze the chat. */
+.sidebar .stats-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.sidebar .stat-card {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 9px;
+  border-radius: 10px;
+}
+
+.sidebar .stat-icon,
+.sidebar .stat-foot {
+  display: none;
+}
+
+.sidebar .stat-copy span {
+  font-size: 9px;
+}
+
+.sidebar .stat-copy strong {
+  font-size: 15px;
+}
+
+.sidebar .stat-copy strong small {
+  font-size: 8px;
 }
 
 .brand-lockup {
@@ -127,6 +159,10 @@
 .main-panel {
   min-width: 0;
   flex: 1;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .topbar {
@@ -226,58 +262,22 @@
 }
 
 .main-content {
-  width: min(1360px, 100%);
-  margin: 0 auto;
-  padding: 38px 44px 26px;
-}
-
-.page-intro {
-  margin-bottom: 28px;
-}
-
-.eyebrow {
+  /* Chat-first: this flex child takes every pixel the topbar leaves, and the
+     chat card inside it owns the only scrolling region. */
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 7px;
-  color: #8170d7;
-  font-family: "DM Mono", monospace;
-  font-size: 9px;
-  letter-spacing: 1.1px;
-  font-weight: 500;
-}
-
-.eyebrow-dot {
-  width: 5px;
-  height: 5px;
-  background: #8272e5;
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px #e9e5ff;
-}
-
-.page-intro h1 {
-  margin: 15px 0 10px;
-  color: #282b39;
-  font-size: clamp(30px, 3.4vw, 42px);
-  line-height: 1.16;
-  letter-spacing: -1.6px;
-  font-weight: 700;
-}
-
-.page-intro h1 span {
-  color: #7564d5;
-}
-
-.page-intro p {
-  margin: 0;
-  color: #969aa7;
-  font-size: 13px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 24px 16px;
+  overflow: hidden;
 }
 
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 22px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .stat-card {
@@ -285,7 +285,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 18px 20px;
+  padding: 12px 16px;
   border: 1px solid #ebedf2;
   border-radius: 14px;
   background: rgb(255 255 255 / 86%);
@@ -382,15 +382,4 @@
 
 .notice .icon-button {
   background: transparent;
-}
-
-.page-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 18px 2px 0;
-  color: #b0b4bf;
-  font-family: "DM Mono", monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.45px;
 }

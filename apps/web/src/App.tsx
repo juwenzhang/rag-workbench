@@ -18,7 +18,6 @@ import { RenameDialog } from "./components/RenameDialog";
 import { SetupDialog } from "./components/SetupDialog";
 import { Sidebar } from "./components/Sidebar";
 import { SourceDrawer } from "./components/SourceDrawer";
-import { StatsGrid } from "./components/StatsGrid";
 import { Topbar } from "./components/Topbar";
 import { api, identity, type LlmConfig, workspace } from "./lib/api";
 import { formatBytes } from "./lib/format";
@@ -390,39 +389,55 @@ export default function App() {
     setIsSending(true);
     setNotice(null);
 
+    // The bubble is created before the first token so text can grow in place,
+    // instead of the whole answer appearing at once when the request resolves.
+    const assistantId = crypto.randomUUID();
+    setChatMessages((current) => [...current, { id: assistantId, role: "assistant", content: "" }]);
+
     try {
       // The API owns conversation history: it appends both turns to the session.
-      const result = await api.chat(trimmed, sessionId ?? undefined);
+      let streamed = "";
+      const result = await api.chatStream(trimmed, sessionId ?? undefined, (text) => {
+        streamed += text;
+        setChatMessages((current) =>
+          current.map((message) => (message.id === assistantId ? { ...message, content: streamed } : message)),
+        );
+      });
       const isNewSession = sessionId !== result.sessionId;
       setSessionId(result.sessionId);
       window.localStorage.setItem(SESSION_STORAGE_KEY, result.sessionId);
       setMemory({ summary: result.memory.summary, facts: result.memory.facts });
-      setChatMessages((current) => [
-        ...current,
-        {
-          id: result.requestId || crypto.randomUUID(),
-          role: "assistant",
-          content: result.answer,
-          sources: result.sources,
-          retrievalCount: result.retrievalCount,
-          reranked: result.reranked,
-          rerankMode: result.rerankMode,
-          candidateCount: result.candidateCount,
-          provider: result.provider,
-          model: result.model,
-        },
-      ]);
+      // Final pass swaps in the authoritative text plus everything known only at the end.
+      setChatMessages((current) =>
+        current.map((message) =>
+          message.id === assistantId
+            ? {
+                ...message,
+                content: result.answer,
+                sources: result.sources,
+                retrievalCount: result.retrievalCount,
+                reranked: result.reranked,
+                rerankMode: result.rerankMode,
+                candidateCount: result.candidateCount,
+                provider: result.provider,
+                model: result.model,
+              }
+            : message,
+        ),
+      );
       if (isNewSession) void refreshSessions();
     } catch (error) {
-      setChatMessages((current) => [
-        ...current,
-        {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          content: error instanceof Error ? error.message : "请求失败，请稍后重试。",
-          isError: true,
-        },
-      ]);
+      setChatMessages((current) =>
+        current.map((message) =>
+          message.id === assistantId
+            ? {
+                ...message,
+                content: error instanceof Error ? error.message : "请求失败，请稍后重试。",
+                isError: true,
+              }
+            : message,
+        ),
+      );
     } finally {
       setIsSending(false);
       composerRef.current?.focus();
@@ -444,6 +459,7 @@ export default function App() {
         onFiles={handleFiles}
         isUploading={isUploading}
         onRefreshHealth={() => void refreshHealth()}
+        statsProps={{ readyCount, chunkCount, indexingCount }}
         sessionProps={{
           sessions,
           activeId: sessionId,
@@ -484,19 +500,6 @@ export default function App() {
         />
 
         <div className="main-content">
-          <section className="page-intro">
-            <div className="eyebrow">
-              <span className="eyebrow-dot" /> RETRIEVAL AUGMENTED GENERATION
-              {activeWorkspace && <span className="eyebrow-scope">/ {activeWorkspace.name}</span>}
-            </div>
-            <h1>
-              让知识，<span>触手可及。</span>
-            </h1>
-            <p>把你的文档变成可检索的知识库。基于原始资料提问，获取带来源的回答。</p>
-          </section>
-
-          <StatsGrid readyCount={readyCount} chunkCount={chunkCount} indexingCount={indexingCount} />
-
           {notice && <Notice notice={notice} onDismiss={() => setNotice(null)} />}
 
           <IndexingPipeline documents={activeDocuments} />
@@ -518,11 +521,6 @@ export default function App() {
             onOpenSource={setActiveSource}
             composerRef={composerRef}
           />
-
-          <div className="page-footer">
-            <span>KNOWLEDGE STUDIO</span>
-            <span>Built with LangChain.js · Qdrant · Ollama · DeepSeek</span>
-          </div>
         </div>
       </main>
 

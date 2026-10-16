@@ -3,8 +3,11 @@
 .chat-card {
   display: flex;
   flex-direction: column;
-  height: min(780px, calc(100vh - 400px));
-  min-height: 520px;
+
+  /* Fills whatever height the main column has left. The shell owns the viewport,
+     so the conversation grows with the window instead of the page growing. */
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid #e8eaf0;
   border-radius: 18px;
@@ -251,11 +254,11 @@
 }
 
 .messages-list {
-  max-width: 1020px;
+  max-width: 1280px;
   display: flex;
   flex-direction: column;
   gap: 26px;
-  padding: 28px 32px 32px;
+  padding: 26px 34px 30px;
   margin: 0 auto;
 }
 
@@ -287,7 +290,7 @@
 
 .message-content {
   min-width: 0;
-  max-width: min(88%, 820px);
+  max-width: min(94%, 900px);
 }
 
 .user-message .message-content {
@@ -317,10 +320,10 @@
 .message-bubble {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  padding: 14px 17px;
+  padding: 15px 18px;
   border-radius: 5px 15px 15px;
-  font-size: 13.5px;
-  line-height: 1.8;
+  font-size: 14.5px;
+  line-height: 1.85;
 }
 
 .bubble-assistant {
@@ -351,8 +354,8 @@
 /* Markdown rendering of model answers */
 .markdown-body {
   white-space: normal;
-  font-size: 13.5px;
-  line-height: 1.75;
+  font-size: 14.5px;
+  line-height: 1.8;
   color: #454a58;
 }
 
@@ -379,19 +382,19 @@
 }
 
 .markdown-body h1 {
-  font-size: 18px;
+  font-size: 20px;
 }
 
 .markdown-body h2 {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .markdown-body h3 {
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 .markdown-body h4 {
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 .markdown-body strong {
@@ -718,8 +721,8 @@
   outline: 0;
   color: #373c4b;
   background: transparent;
-  font-size: 13.5px;
-  line-height: 1.65;
+  font-size: 14px;
+  line-height: 1.7;
 }
 
 .composer textarea::placeholder {

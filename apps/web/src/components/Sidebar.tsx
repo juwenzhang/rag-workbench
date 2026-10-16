@@ -5,8 +5,16 @@ import type { DocumentListProps } from "./DocumentList";
 import { DocumentList } from "./DocumentList";
 import type { SessionListProps } from "./SessionList";
 import { SessionList } from "./SessionList";
+import { StatsGrid } from "./StatsGrid";
 import type { WorkspaceSwitcherProps } from "./WorkspaceSwitcher";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+
+/** Knowledge-base counters, surfaced in the sidebar so the chat keeps the width. */
+export interface SidebarStats {
+  readyCount: number;
+  chunkCount: number;
+  indexingCount: number;
+}
 
 interface SidebarProps {
   documents: DocumentRecord[];
@@ -16,6 +24,7 @@ interface SidebarProps {
   onFiles: (files: FileList | File[]) => void;
   isUploading: boolean;
   onRefreshHealth: () => void;
+  statsProps: SidebarStats;
   sessionProps: SessionListProps;
   listProps: Omit<DocumentListProps, "documents">;
   workspaceProps: WorkspaceSwitcherProps;
@@ -29,6 +38,7 @@ export function Sidebar({
   onFiles,
   isUploading,
   onRefreshHealth,
+  statsProps,
   sessionProps,
   listProps,
   workspaceProps,
@@ -55,6 +65,8 @@ export function Sidebar({
       </div>
 
       <WorkspaceSwitcher {...workspaceProps} />
+
+      <StatsGrid {...statsProps} />
 
       <SessionList {...sessionProps} />
 

@@ -24,6 +24,9 @@ const suggestions = [
   "哪些问题在当前知识库里还没有明确答案？",
 ];
 
+/** How close to the bottom still counts as "following the conversation". */
+const NEAR_BOTTOM_PX = 120;
+
 interface ChatPanelProps {
   messages: ChatMessage[];
   question: string;
@@ -61,11 +64,33 @@ export function ChatPanel({
   composerRef,
 }: ChatPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  /**
+   * Whether the reader is still following the bottom of the thread. Kept in a ref
+   * because it is written by scroll events and read by the effect below: the flag
+   * must reflect where the user *was* before new content grew the page, otherwise
+   * anyone reading history gets yanked back down on every token.
+   */
+  const pinnedToBottom = useRef(true);
 
+  function handleThreadScroll(): void {
+    const thread = scrollRef.current;
+    if (!thread) return;
+    pinnedToBottom.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < NEAR_BOTTOM_PX;
+  }
+
+  /**
+   * `messages` is an intentional dependency even though the body only reads the
+   * DOM: the effect must re-run whenever rendered content grows, and during
+   * streaming the only trace of a new token is a taller thread.
+   */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on new content
   useEffect(() => {
     const thread = scrollRef.current;
-    if (thread) thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
-  }, []);
+    if (!thread || !pinnedToBottom.current) return;
+    // While tokens are arriving this runs many times a second: smooth scrolling
+    // would queue animations and visibly lag behind the text.
+    thread.scrollTo({ top: thread.scrollHeight, behavior: isSending ? "auto" : "smooth" });
+  }, [messages, isSending]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
@@ -107,7 +132,7 @@ export function ChatPanel({
         </div>
       </div>
 
-      <div className="chat-thread" ref={scrollRef}>
+      <div className="chat-thread" ref={scrollRef} onScroll={handleThreadScroll}>
         {loadingHistory ? (
           <div className="session-empty">正在载入会话历史…</div>
         ) : messages.length === 0 ? (

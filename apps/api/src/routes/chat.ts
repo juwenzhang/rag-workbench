@@ -100,6 +100,61 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
       });
     }
 
+    /**
+     * Server-Sent Events. The client opts in with `stream: true`; the response is
+     * then taken over from Fastify so tokens can be flushed as the model emits them.
+     * Everything else — retrieval, rerank, persistence, caching — is unchanged.
+     */
+    const wantsStream = parsed.data.stream === true;
+    let streaming = false;
+    /**
+     * Set once the browser goes away (tab closed, navigation, dead connection).
+     * Tokens are then dropped, but whatever was already generated is still
+     * persisted — otherwise the turn would be paid for and lost.
+     */
+    let clientGone = false;
+    // `request.raw` 'close' only means "the request body finished arriving" in
+    // Node 16+, so it fires immediately and would silence every event. The
+    // response 'close' fires both when we finish it and when the client vanishes;
+    // `writableEnded` tells those two apart.
+    reply.raw.on("close", () => {
+      if (!reply.raw.writableEnded) clientGone = true;
+    });
+    const beginStream = (): void => {
+      if (!wantsStream || streaming) return;
+      streaming = true;
+      reply.hijack();
+      reply.raw.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        // Stops proxies (nginx) from buffering the stream until it ends.
+        "X-Accel-Buffering": "no",
+      });
+    };
+    const emit = (payload: Record<string, unknown>): void => {
+      if (!streaming || clientGone) return;
+      reply.raw.write(`data: ${JSON.stringify(payload)}\n\n`);
+    };
+    /**
+     * Retrieval plus reranking can leave the socket idle for seconds before the
+     * first token. A comment frame every 15s keeps proxies (nginx
+     * `proxy_read_timeout`) from dropping the connection in that window.
+     */
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
+    const startHeartbeat = (): void => {
+      if (!wantsStream || heartbeat) return;
+      heartbeat = setInterval(() => {
+        if (streaming && !clientGone) reply.raw.write(": ping\n\n");
+      }, 15_000);
+      // A leaked timer must never hold the process open.
+      heartbeat.unref();
+    };
+    const stopHeartbeat = (): void => {
+      if (heartbeat) clearInterval(heartbeat);
+      heartbeat = undefined;
+    };
+
     const { question, sessionId } = parsed.data;
     const owner = ownerOf(request);
 
@@ -135,6 +190,22 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
       await updateSession(existing.id, { workspaceId: workspace.id });
     }
 
+    /**
+     * Single exit for every branch: one JSON body for a normal call, or a terminal
+     * `done` event carrying the same envelope when the client asked to stream.
+     */
+    const send = (payload: Record<string, unknown>) => {
+      stopHeartbeat();
+      const full = { ...payload, requestId: request.id, sessionId: session.id };
+      if (wantsStream) {
+        beginStream();
+        emit({ type: "done", ...full });
+        reply.raw.end();
+        return;
+      }
+      return reply.send(full);
+    };
+
     const userMessage = await appendMessage({
       sessionId: session.id,
       role: "user",
@@ -151,7 +222,7 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
       const memory = await loadLongTermMemory(session.id);
       chatTotal.inc({ status: "ok", cache: "miss" });
       run.finish({ answer });
-      return reply.send({
+      return send({
         answer,
         sources: [],
         retrievalCount: 0,
@@ -214,9 +285,19 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
           chatTotal.inc({ status: "ok", cache: "hit" });
           chatDuration.observe({ status: "ok" }, Math.round(performance.now() - start));
           run.finish({ answer: cached.answer });
-          return reply.send({ ...cached.envelope, sessionId: session.id, requestId: request.id });
+          // A cached answer is already complete: emit it as one chunk, then finish.
+          if (wantsStream) {
+            beginStream();
+            emit({ type: "token", text: cached.answer });
+          }
+          return send({ ...cached.envelope });
         }
       }
+
+      // Past this point the request is committed to producing an answer, so the
+      // socket is taken over before retrieval and the heartbeat covers the wait.
+      beginStream();
+      startHeartbeat();
 
       const recentContext = historyWindow
         .slice(-4)
@@ -251,7 +332,7 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
         const answer = `我在「${workspace.name}」里翻了一圈，没找到足够相关的资料来回答这个问题 🤔 换个说法试试，或者往这个知识库补一份相关文档，我再帮你查。`;
         await appendMessage({ sessionId: session.id, role: "assistant", content: answer, workspaceId: workspace.id });
         const memory = await loadLongTermMemory(session.id);
-        return reply.send({
+        return send({
           answer,
           sources: [],
           retrievalCount: 0,
@@ -311,13 +392,36 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
         name: `${resolved.provider}:${resolved.modelName}`,
         inputPreview: context,
       });
-      const answer = await chain.invoke({
-        history: toMessages(historyWindow),
-        context,
-        question,
-      });
+      // Streaming hands control of the socket to us before the first token, so the
+      // browser renders while the model is still writing. Persistence, memory and
+      // caching still run afterwards, exactly as in the non-streaming path.
+      let answer: string;
+      // Chunk count is the honest test of whether streaming is real: a long answer
+      // arriving as a single chunk means the adapter silently buffered it.
+      let chunks = 0;
+      if (wantsStream) {
+        beginStream();
+        const tokenStream = await chain.stream({ history: toMessages(historyWindow), context, question });
+        let accumulated = "";
+        for await (const chunk of tokenStream) {
+          // The client left: stop consuming and keep what was generated so far.
+          if (clientGone) break;
+          if (typeof chunk !== "string" || chunk.length === 0) continue;
+          accumulated += chunk;
+          chunks += 1;
+          emit({ type: "token", text: chunk });
+        }
+        stopHeartbeat();
+        answer = accumulated;
+      } else {
+        answer = await chain.invoke({ history: toMessages(historyWindow), context, question });
+      }
 
-      generateSpan.end({ summary: `${answer.length} chars`, outputPreview: answer });
+      generateSpan.end({
+        summary: `${answer.length} chars in ${chunks} chunk(s)`,
+        outputPreview: answer,
+        metadata: { chunks, truncated: clientGone },
+      });
 
       await appendMessage({
         sessionId: session.id,
@@ -351,6 +455,8 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
           shortTermWindow: historyWindow.length,
           memoryConsolidated: consolidated,
           latencyMs: Math.round(performance.now() - start),
+          tokenChunks: chunks,
+          truncated: clientGone,
           provider: resolved.provider,
           model: resolved.modelName,
         },
@@ -370,7 +476,8 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
         workspaceName: workspace.name,
         memory: { ...memory, consolidated, windowSize: historyWindow.length },
       };
-      if (answerKey) await writeAnswerCache(answerKey, { answer, sources, envelope });
+      // A half-generated answer must never enter the cache: the client left early.
+      if (answerKey && !clientGone) await writeAnswerCache(answerKey, { answer, sources, envelope });
       cacheStats.answerMisses += 1;
       chatTotal.inc({ status: "ok", cache: "miss" });
       retrievalSources.observe(usableDocs.length);
@@ -378,15 +485,23 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
       run.finish({ answer });
       await invalidateSessionList(owner);
 
-      return reply.send({
-        ...envelope,
-        requestId: request.id,
-        sessionId: session.id,
-      });
+      return send({ ...envelope });
     } catch (error) {
+      stopHeartbeat();
       request.log.error({ err: error, requestId: request.id, sessionId: session.id }, "RAG chat failed");
       chatTotal.inc({ status: "error", cache: "miss" });
       run.finish({ error });
+      // The headers are already flushed once streaming starts, so the failure has to
+      // travel inside the stream rather than as an HTTP status.
+      if (wantsStream) {
+        beginStream();
+        emit({
+          type: "error",
+          message: "The retrieval or model request failed. Check the API logs and service health, then try again.",
+        });
+        reply.raw.end();
+        return;
+      }
       return reply.code(502).send({
         error: "rag_chat_failed",
         message: "The retrieval or model request failed. Check the API logs and service health, then try again.",

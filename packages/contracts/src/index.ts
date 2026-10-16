@@ -86,6 +86,12 @@ export const chatRequestSchema = z.object({
   sessionId: z.string().uuid().optional(),
   /** Knowledge base used as the answer ground truth for this turn. */
   workspaceId: z.string().uuid().optional(),
+  /**
+   * Ask for Server-Sent Events instead of one JSON payload: the answer is pushed
+   * token by token, and the last event carries the full envelope (sources, memory…).
+   * Uses a body flag rather than content negotiation because the endpoint is a POST.
+   */
+  stream: z.boolean().optional(),
 });
 
 export const sourceSchema = z.object({
