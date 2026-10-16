@@ -16,6 +16,8 @@ interface DocumentRow {
   index_stage_at: Date;
   chunk_total: number;
   chunk_done: number;
+  embedding_model: string | null;
+  embedding_dim: number | null;
 }
 
 function toRecord(row: DocumentRow): DocumentRecord {
@@ -34,10 +36,12 @@ function toRecord(row: DocumentRow): DocumentRecord {
     stageUpdatedAt: row.index_stage_at.toISOString(),
     chunkTotal: row.chunk_total,
     chunkDone: row.chunk_done,
+    embeddingModel: row.embedding_model,
+    embeddingDim: row.embedding_dim,
   };
 }
 
-const publicColumns = `id, workspace_id, filename, media_type, byte_size, status, chunk_count, error_message, created_at, updated_at, index_stage, index_stage_at, chunk_total, chunk_done`;
+const publicColumns = `id, workspace_id, filename, media_type, byte_size, status, chunk_count, error_message, created_at, updated_at, index_stage, index_stage_at, chunk_total, chunk_done, embedding_model, embedding_dim`;
 
 /** Every document read is scoped to a knowledge base, so no endpoint can leak across them. */
 export async function listDocuments(workspaceId: string): Promise<DocumentRecord[]> {
@@ -77,12 +81,40 @@ export async function findDocumentByHash(workspaceId: string, hash: string): Pro
   return result.rows[0] ? toRecord(result.rows[0]) : null;
 }
 
-export async function retryDocument(id: string, workspaceId: string): Promise<DocumentRecord | null> {
+/**
+ * Put a document back through indexing: a failed attempt, or a ready document
+ * whose vectors were built by a retired embedding model. Either way the text is
+ * already stored, so re-embedding is cheaper and safer than inserting a second
+ * row. `embedding_model` is cleared so the row stops claiming a model whose
+ * vectors are about to be replaced.
+ */
+export async function requeueDocument(id: string, workspaceId: string): Promise<DocumentRecord | null> {
   const result = await pool.query<DocumentRow>(
-    `UPDATE documents SET status = 'queued', index_stage = 'queued', index_stage_at = NOW(), chunk_total = 0, chunk_done = 0, error_message = NULL, updated_at = NOW() WHERE id = $1 AND workspace_id = $2 AND status = 'failed' RETURNING ${publicColumns}`,
+    `UPDATE documents
+     SET status = 'queued', index_stage = 'queued', index_stage_at = NOW(),
+         chunk_total = 0, chunk_done = 0, embedding_model = NULL, embedding_dim = NULL,
+         error_message = NULL, updated_at = NOW()
+     WHERE id = $1 AND workspace_id = $2 AND status IN ('failed', 'ready')
+     RETURNING ${publicColumns}`,
     [id, workspaceId],
   );
   return result.rows[0] ? toRecord(result.rows[0]) : null;
+}
+
+/**
+ * Label rows indexed before the model was recorded. The collection's dimension
+ * check guarantees every stored vector was produced by a model of the current
+ * width, and this deployment has only ever run one embedding model — so the
+ * current identity is the truthful value rather than a guess.
+ */
+export async function labelUnlabeledEmbeddingModel(model: string, dim: number): Promise<number> {
+  const result = await pool.query(
+    `UPDATE documents SET embedding_model = $1, embedding_dim = $2
+     WHERE embedding_model IS NULL AND status IN ('ready', 'indexing')
+       AND EXISTS (SELECT 1 FROM document_contents c WHERE c.document_id = documents.id)`,
+    [model, dim],
+  );
+  return result.rowCount ?? 0;
 }
 
 /** Document ids of a knowledge base; used to clean up vectors when one is deleted. */

@@ -5,7 +5,7 @@ import { updateIndexStage } from "../db/documents.js";
 import { db, pool } from "../db/pool.js";
 import { documentContents, documents } from "../db/schema.js";
 import { chunkDocument } from "./chunking.js";
-import { deleteVectorsForDocument, getVectorStore } from "./vector-store.js";
+import { currentEmbeddingDim, deleteVectorsForDocument, EMBEDDING_MODEL_ID, getVectorStore } from "./vector-store.js";
 
 export interface IndexJob {
   id: string;
@@ -101,6 +101,7 @@ export async function indexDocument(job: IndexJob): Promise<void> {
     const chunks = await chunkDocument(job.content, {
       documentId: job.id,
       workspaceId: job.workspace_id,
+      embeddingModel: EMBEDDING_MODEL_ID,
       filename: job.filename,
       mediaType: job.media_type,
       uploadedAt: job.created_at.toISOString(),
@@ -125,9 +126,13 @@ export async function indexDocument(job: IndexJob): Promise<void> {
       await updateIndexStage(job.id, { stage: "embedding", chunkDone: Math.min(offset + batch.length, chunks.length) });
     }
 
+    // Record which model produced these vectors alongside the ready status: the
+    // row and the vectors must agree, or retrieval and re-indexing decisions are
+    // made on a false premise.
     await pool.query(
-      `UPDATE documents SET status = 'ready', index_stage = 'ready', index_stage_at = NOW(), chunk_count = $2, chunk_done = $2, chunk_total = $2, updated_at = NOW(), error_message = NULL WHERE id = $1`,
-      [job.id, chunks.length],
+      `UPDATE documents SET status = 'ready', index_stage = 'ready', index_stage_at = NOW(), chunk_count = $2, chunk_done = $2, chunk_total = $2,
+              embedding_model = $3, embedding_dim = $4, updated_at = NOW(), error_message = NULL WHERE id = $1`,
+      [job.id, chunks.length, EMBEDDING_MODEL_ID, currentEmbeddingDim() ?? null],
     );
     // The searchable set just grew: retire every cached answer for this base so
     // the next question is answered with these chunks in scope.

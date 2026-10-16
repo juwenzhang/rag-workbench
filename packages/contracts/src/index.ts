@@ -47,6 +47,15 @@ export const documentRecordSchema = z.object({
   stageUpdatedAt: z.string(),
   chunkTotal: z.number().int().nonnegative(),
   chunkDone: z.number().int().nonnegative(),
+  /** Embedding model that produced this document's vectors; null while unknown. */
+  embeddingModel: z.string().nullable(),
+  /** Width of the vector space, recorded alongside the model. */
+  embeddingDim: z.number().int().nullable(),
+  /**
+   * Set by the documents list only: the vectors were built by a model other than
+   * the active one, so retrieval excludes this document until it is re-indexed.
+   */
+  embeddingStale: z.boolean().optional(),
 });
 
 export const documentChunkSchema = z.object({
@@ -76,6 +85,11 @@ export const uploadResponseSchema = z.object({
    * was skipped ("秒传") and `document` is the pre-existing row.
    */
   deduplicated: z.boolean().optional(),
+  /**
+   * True when the matched document was queued for re-embedding instead of being
+   * reused as-is, because its vectors came from a different embedding model.
+   */
+  reindexed: z.boolean().optional(),
 });
 
 export const chatHistoryItemSchema = z.object({

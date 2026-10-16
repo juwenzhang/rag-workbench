@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { MultipartFile } from "@fastify/multipart";
-import type { DocumentChunk } from "@rag/contracts";
+import type { DocumentChunk, DocumentRecord } from "@rag/contracts";
 import type { FastifyInstance } from "fastify";
 import { bumpWorkspaceRev } from "../cache/keys.js";
 import { env } from "../config/env.js";
@@ -10,13 +10,13 @@ import {
   getDocumentText,
   listDocuments,
   markSourcesMissing,
-  retryDocument,
+  requeueDocument,
 } from "../db/documents.js";
 import { pool } from "../db/pool.js";
 import { EmptyDocumentError, parserRegistry, UnsupportedDocumentTypeError } from "../documents/parsers.js";
 import { cancelIndexJob, enqueueIndexJob } from "../queue/index.js";
 import { createQueuedDocument } from "../rag/indexing.js";
-import { fetchDocumentChunks } from "../rag/vector-store.js";
+import { EMBEDDING_MODEL_ID, fetchDocumentChunks } from "../rag/vector-store.js";
 import { activeWorkspace } from "./context.js";
 
 function safeFilename(input: string): string {
@@ -41,10 +41,74 @@ function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "23505";
 }
 
+/**
+ * True when a ready document's vectors came from a different embedding model, so
+ * they are excluded from retrieval and the document is effectively missing from
+ * answers until it is re-embedded.
+ *
+ * A null model means "indexed before the field existed" and counts as current,
+ * matching how the vector filter treats unlabelled points.
+ */
+function isStaleEmbedding(document: DocumentRecord): boolean {
+  return (
+    document.status === "ready" && document.embeddingModel !== null && document.embeddingModel !== EMBEDDING_MODEL_ID
+  );
+}
+
+/**
+ * Response for an upload whose content already exists in this knowledge base.
+ *
+ * A content match is only a real "秒传" when the stored vectors live in the
+ * current embedding space. Otherwise the reusable part is the parsed text alone:
+ * the vectors are worthless, so the document is queued for re-embedding and the
+ * answer says so instead of claiming a fully processed document exists.
+ */
+async function reuseExisting(input: {
+  existing: DocumentRecord;
+  workspaceId: string;
+  matched: "bytes" | "text";
+}): Promise<{ document: DocumentRecord; message: string; deduplicated: true; reindexed: boolean }> {
+  const { existing, workspaceId, matched } = input;
+  const name = `「${existing.filename}」`;
+
+  if (isStaleEmbedding(existing)) {
+    const requeued = await requeueDocument(existing.id, workspaceId);
+    if (requeued) {
+      await enqueueIndexJob({ documentId: requeued.id, workspaceId }, { replace: true });
+      // The document leaves the searchable set until it is re-embedded, so
+      // answers cached against the previous set must not be replayed.
+      await bumpWorkspaceRev(workspaceId);
+      return {
+        document: requeued,
+        message: `${name}的内容已经存在，但此前由「${existing.embeddingModel}」索引，与当前模型不是同一个向量空间，已重新排队按当前模型重建向量。`,
+        deduplicated: true,
+        reindexed: true,
+      };
+    }
+  }
+
+  return {
+    document: existing,
+    message:
+      matched === "bytes"
+        ? `${name}已经在这个知识库里了，已直接复用，无需重新解析和向量化。`
+        : `${name}的内容已经在这个知识库里了，已直接复用，无需重新向量化。`,
+    deduplicated: true,
+    reindexed: false,
+  };
+}
+
 export async function registerDocumentRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/documents", async (request) => {
     const workspace = await activeWorkspace(request);
-    return { documents: await listDocuments(workspace.id), workspaceId: workspace.id };
+    const documents = await listDocuments(workspace.id);
+    return {
+      // Staleness is decided here rather than in the browser: the server is the
+      // only side that knows which model is currently indexing.
+      documents: documents.map((document) => ({ ...document, embeddingStale: isStaleEmbedding(document) })),
+      workspaceId: workspace.id,
+      embeddingModel: EMBEDDING_MODEL_ID,
+    };
   });
 
   app.post("/api/documents/upload", async (request, reply) => {
@@ -87,11 +151,7 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
           { event: "document.deduplicated", documentId: existing.id, workspaceId: workspace.id, filename, contentHash },
           "Upload matched an existing document by content hash",
         );
-        return reply.code(200).send({
-          document: existing,
-          message: `「${existing.filename}」已经在这个知识库里了，已直接复用，无需重新解析和向量化。`,
-          deduplicated: true,
-        });
+        return reply.code(200).send(await reuseExisting({ existing, workspaceId: workspace.id, matched: "bytes" }));
       }
 
       const parsed = await parserRegistry.parse(filename, buffer);
@@ -121,11 +181,9 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
           },
           "Upload matched an existing document by text hash",
         );
-        return reply.code(200).send({
-          document: existingByText,
-          message: `「${existingByText.filename}」的内容已经在这个知识库里了，已直接复用，无需重新向量化。`,
-          deduplicated: true,
-        });
+        return reply
+          .code(200)
+          .send(await reuseExisting({ existing: existingByText, workspaceId: workspace.id, matched: "text" }));
       }
 
       const id = await createQueuedDocument({
@@ -148,9 +206,12 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
         { event: "document.uploaded", documentId: id, workspaceId: workspace.id, filename, bytes: buffer.byteLength },
         "Document accepted for indexing",
       );
-      return reply
-        .code(202)
-        .send({ document, message: "Upload accepted. Indexing runs in the background.", deduplicated: false });
+      return reply.code(202).send({
+        document,
+        message: "Upload accepted. Indexing runs in the background.",
+        deduplicated: false,
+        reindexed: false,
+      });
     } catch (error) {
       // A concurrent identical upload won the race: answer with its row.
       if (isUniqueViolation(error) && workspaceId) {
@@ -158,11 +219,7 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
           (await findDocumentByHash(workspaceId, contentHash).catch(() => null)) ??
           (textHash ? await findDocumentByHash(workspaceId, textHash).catch(() => null) : null);
         if (winner) {
-          return reply.code(200).send({
-            document: winner,
-            message: `「${winner.filename}」已经在这个知识库里了，已直接复用。`,
-            deduplicated: true,
-          });
+          return reply.code(200).send(await reuseExisting({ existing: winner, workspaceId, matched: "bytes" }));
         }
       }
       if (error instanceof UnsupportedDocumentTypeError) {
@@ -233,11 +290,11 @@ export async function registerDocumentRoutes(app: FastifyInstance): Promise<void
         .send({ error: "invalid_document_id", message: "Document ID must be a UUID.", requestId: request.id });
     }
     const workspace = await activeWorkspace(request);
-    const document = await retryDocument(id, workspace.id);
+    const document = await requeueDocument(id, workspace.id);
     if (!document) {
       return reply.code(409).send({
         error: "document_not_retryable",
-        message: "Document does not exist or is not in failed state.",
+        message: "Document does not exist, or is not in a state that can be re-indexed (failed or ready).",
         requestId: request.id,
       });
     }

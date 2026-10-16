@@ -227,11 +227,18 @@ export default function App() {
     setIsUploading(true);
     try {
       const result = await api.upload(file);
-      // Instant upload: identical bytes already existed, so nothing was re-indexed.
+      // Three distinct outcomes: a real instant upload (nothing was processed), a
+      // content match whose vectors came from another embedding model (queued for
+      // re-embedding), or a brand new document.
       setNotice(
-        result.deduplicated
-          ? { kind: "success", text: `「${result.document.filename}」内容重复，已秒传复用，未重复解析` }
-          : { kind: "success", text: `${result.document.filename} 已加入索引队列` },
+        result.reindexed
+          ? {
+              kind: "success",
+              text: `「${result.document.filename}」内容已存在，但此前由其它 embedding 模型索引，已重新排队重建向量`,
+            }
+          : result.deduplicated
+            ? { kind: "success", text: `「${result.document.filename}」内容重复，已秒传复用，未重复解析` }
+            : { kind: "success", text: `${result.document.filename} 已加入索引队列` },
       );
       await refreshDocuments();
     } catch (error) {

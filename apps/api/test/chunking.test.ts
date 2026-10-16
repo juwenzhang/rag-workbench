@@ -11,6 +11,7 @@ describe("chunkDocument", () => {
     const chunks = await chunkDocument(text, {
       documentId: "22f1f6ab-91c8-4a93-89b9-6a6d0049f106",
       workspaceId,
+      embeddingModel: "test-embedding-model",
       filename: "rules.md",
       mediaType: "text/plain",
       uploadedAt: "2026-01-01T00:00:00.000Z",
@@ -21,6 +22,8 @@ describe("chunkDocument", () => {
     expect(chunks[0]?.metadata.documentId).toBe("22f1f6ab-91c8-4a93-89b9-6a6d0049f106");
     // Every chunk carries its knowledge base so retrieval can filter inside Qdrant.
     expect(chunks.every((chunk) => chunk.metadata.workspaceId === workspaceId)).toBe(true);
+    // And the model, so an answer can never mix incomparable vector spaces.
+    expect(chunks.every((chunk) => chunk.metadata.embeddingModel === "test-embedding-model")).toBe(true);
     expect(chunks.map((chunk) => chunk.metadata.chunkIndex)).toEqual(chunks.map((_, index) => index));
     expect(chunks.every((chunk) => chunk.pageContent.trim().length > 0)).toBe(true);
   });

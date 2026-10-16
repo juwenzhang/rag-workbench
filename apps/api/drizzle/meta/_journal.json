@@ -36,6 +36,13 @@
       "when": 1792187497655,
       "tag": "0004_dedup_text_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792189527370,
+      "tag": "0005_document_embedding_model",
+      "breakpoints": true
     }
   ]
 }

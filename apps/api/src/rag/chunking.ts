@@ -6,6 +6,11 @@ export interface ChunkSource {
   documentId: string;
   /** Knowledge base the chunk belongs to; written into the vector payload and used as the retrieval filter. */
   workspaceId: string;
+  /**
+   * Model that produced this chunk's vector. Also a retrieval filter, because
+   * vectors from different models cannot be compared with each other.
+   */
+  embeddingModel: string;
   filename: string;
   mediaType: string;
   uploadedAt: string;

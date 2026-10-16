@@ -60,6 +60,15 @@ export const documents = pgTable(
      * uploaded before hashing existed can only be recognised by their text.
      */
     textHash: text("text_hash"),
+    /**
+     * Embedding model that produced this document's vectors. Vectors from two
+     * different models live in different spaces and cannot be compared, so this
+     * is what makes a model switch detectable: it tells retrieval which points
+     * are still valid, and which documents need re-embedding.
+     */
+    embeddingModel: text("embedding_model"),
+    /** Vector width the model produced; the second half of the space identity. */
+    embeddingDim: integer("embedding_dim"),
   },
   (table) => [
     index("documents_status_created_idx").on(table.status, table.createdAt),

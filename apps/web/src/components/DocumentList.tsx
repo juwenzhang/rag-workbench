@@ -1,5 +1,5 @@
 import type { DocumentRecord } from "@rag/contracts";
-import { Eye, FileText, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
+import { CircleAlert, Eye, FileText, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
 import { fileKind, formatBytes, formatTime } from "../lib/format";
 import { isActive, pipelineProgress, stageLabel } from "../lib/pipeline";
 import { StatusBadge } from "./StatusBadge";
@@ -57,6 +57,15 @@ export function DocumentList({ documents, loading, query, onView, onRetry, onRem
                 {document.chunkCount ? `${document.chunkCount} chunks` : formatTime(document.createdAt)}
               </div>
               <StatusBadge status={document.status} />
+              {document.embeddingStale && (
+                <span
+                  className="document-stale"
+                  title={`向量由「${document.embeddingModel}」生成，与当前 embedding 模型不是同一个向量空间，检索时会跳过它。点右侧刷新按钮可按当前模型重建。`}
+                >
+                  <CircleAlert size={11} />
+                  其它模型索引
+                </span>
+              )}
               {isActive(document) && (
                 <div className="document-progress" title={`当前阶段：${stageLabel(document.indexStage)}`}>
                   <span style={{ width: `${progress}%` }} />
@@ -73,11 +82,11 @@ export function DocumentList({ documents, loading, query, onView, onRetry, onRem
               <button type="button" className="icon-button tiny" title="查看文档内容" onClick={() => onView(document)}>
                 <Eye size={13} />
               </button>
-              {document.status === "failed" && (
+              {(document.status === "failed" || document.embeddingStale) && (
                 <button
                   type="button"
                   className="icon-button tiny"
-                  title="重新索引"
+                  title={document.status === "failed" ? "重新索引" : "按当前模型重建向量"}
                   onClick={() => onRetry(document.id)}
                 >
                   <RefreshCw size={13} />

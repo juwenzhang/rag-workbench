@@ -3,6 +3,18 @@ import { QdrantVectorStore } from "@langchain/qdrant";
 import { QdrantClient } from "@qdrant/js-client-rest";
 import { CachedEmbeddings } from "../cache/embeddings.js";
 import { env } from "../config/env.js";
+import { labelUnlabeledEmbeddingModel } from "../db/documents.js";
+
+/**
+ * Identity of the vector space everything is expected to live in. Stored on each
+ * document row, written into each vector's payload, and reused as the Redis
+ * namespace — one value answers "which space?" in every layer.
+ *
+ * Vectors from different models are not comparable: cosine similarity between
+ * them is meaningless. So this is an integrity field, not a label.
+ * If a second embedding provider is ever added, extend this single expression.
+ */
+export const EMBEDDING_MODEL_ID = env.OLLAMA_EMBEDDING_MODEL;
 
 const ollamaEmbeddings = new OllamaEmbeddings({
   model: env.OLLAMA_EMBEDDING_MODEL,
@@ -15,7 +27,7 @@ const ollamaEmbeddings = new OllamaEmbeddings({
  * round-trip to Ollama.
  */
 export const embeddings = env.CACHE_ENABLED
-  ? new CachedEmbeddings(ollamaEmbeddings, env.OLLAMA_EMBEDDING_MODEL, env.EMBEDDING_CACHE_TTL_MS)
+  ? new CachedEmbeddings(ollamaEmbeddings, EMBEDDING_MODEL_ID, env.EMBEDDING_CACHE_TTL_MS)
   : ollamaEmbeddings;
 
 export const qdrant = new QdrantClient({ url: env.QDRANT_URL });
@@ -30,6 +42,7 @@ let vectorStorePromise: Promise<QdrantVectorStore> | undefined;
  */
 export const WORKSPACE_PAYLOAD_KEY = "metadata.workspaceId";
 export const DOCUMENT_PAYLOAD_KEY = "metadata.documentId";
+export const EMBEDDING_MODEL_PAYLOAD_KEY = "metadata.embeddingModel";
 
 /** Filter shape comes from the client itself so it tracks its version. */
 type ScrollFilter = NonNullable<NonNullable<Parameters<QdrantClient["scroll"]>[1]>["filter"]>;
@@ -43,8 +56,29 @@ function payloadMatch(key: string, value: string): PayloadCondition {
   return { key, match: { value } };
 }
 
-export function workspaceFilter(workspaceId?: string): Record<string, unknown> {
-  return workspaceId ? { must: [payloadMatch(WORKSPACE_PAYLOAD_KEY, workspaceId)] } : {};
+/**
+ * Retrieval predicate: one knowledge base *and* one embedding space.
+ *
+ * The model is part of the filter, not just metadata, so a document indexed by a
+ * previous model is excluded from answers rather than quietly diluting them with
+ * incomparable vectors.
+ *
+ * Points written before the model was recorded match the `is_empty` branch and
+ * stay searchable: a labelling migration must never make existing data vanish.
+ * `labelLegacyVectors` stamps them shortly after startup, after which the model
+ * filter applies to them like any other point.
+ */
+export function retrievalFilter(workspaceId?: string): Record<string, unknown> {
+  // `should` is an OR: this model's vectors, or vectors too old to carry a label.
+  const modelBranch = [
+    payloadMatch(EMBEDDING_MODEL_PAYLOAD_KEY, EMBEDDING_MODEL_ID),
+    { is_empty: { key: EMBEDDING_MODEL_PAYLOAD_KEY } },
+  ];
+  // An empty `must` array is not a meaningful condition, so it is omitted rather
+  // than sent as [].
+  return workspaceId
+    ? { must: [payloadMatch(WORKSPACE_PAYLOAD_KEY, workspaceId)], should: modelBranch }
+    : { should: modelBranch };
 }
 
 /** Conditions identifying one document, optionally pinned to a knowledge base. */
@@ -54,10 +88,10 @@ export function documentConditions(documentId: string, workspaceId?: string): Pa
   return conditions;
 }
 
-async function ensureWorkspaceIndex(): Promise<void> {
+async function ensurePayloadIndex(fieldName: string): Promise<void> {
   try {
     await qdrant.createPayloadIndex(env.QDRANT_COLLECTION, {
-      field_name: WORKSPACE_PAYLOAD_KEY,
+      field_name: fieldName,
       field_schema: "keyword",
       wait: true,
     });
@@ -67,12 +101,95 @@ async function ensureWorkspaceIndex(): Promise<void> {
   }
 }
 
+/** Both fields are filtered on by every retrieval, so both get an index. */
+async function ensurePayloadIndexes(): Promise<void> {
+  await ensurePayloadIndex(WORKSPACE_PAYLOAD_KEY);
+  await ensurePayloadIndex(EMBEDDING_MODEL_PAYLOAD_KEY);
+}
+
+/** Vector width, learned from the model itself rather than hard-coded. */
+let embeddingDimension: number | undefined;
+
+/** Width of the active vector space; undefined until the collection is probed. */
+export function currentEmbeddingDim(): number | undefined {
+  return embeddingDimension;
+}
+
+/** How many points one process will re-label before leaving the rest to the next. */
+const LEGACY_LABEL_LIMIT = 2000;
+const LEGACY_LABEL_PAGE = 256;
+
+/**
+ * Stamp vectors written before the model was recorded.
+ *
+ * Retrieval tolerates unlabelled points, but only stamping them makes a later
+ * model switch safe — an unlabelled point would be pulled into a search it does
+ * not belong to. Filling the field in is truthful rather than a guess: the
+ * dimension probe that runs before this proves every stored vector came from a
+ * model of the current width, and this deployment has only ever run one model.
+ *
+ * The payload is rewritten whole, with the existing metadata spread back in,
+ * because Qdrant's nested merge semantics vary by version — rebuilding the
+ * object keeps `workspaceId` and `documentId` intact under any of them.
+ */
+async function labelLegacyVectors(): Promise<void> {
+  const unstamped = { must: [{ is_empty: { key: EMBEDDING_MODEL_PAYLOAD_KEY } }] };
+  let offset: string | undefined;
+  let stamped = 0;
+
+  while (stamped < LEGACY_LABEL_LIMIT) {
+    const page = await qdrant.scroll(env.QDRANT_COLLECTION, {
+      filter: unstamped as unknown as ScrollFilter,
+      with_payload: true,
+      with_vector: false,
+      limit: Math.min(LEGACY_LABEL_PAGE, LEGACY_LABEL_LIMIT - stamped),
+      ...(offset ? { offset } : {}),
+    });
+    const points = page.points ?? [];
+    if (points.length === 0) break;
+
+    for (const point of points) {
+      const payload = (point.payload ?? {}) as Record<string, unknown>;
+      const metadata = (payload.metadata ?? {}) as Record<string, unknown>;
+      await qdrant.setPayload(env.QDRANT_COLLECTION, {
+        payload: { ...payload, metadata: { ...metadata, embeddingModel: EMBEDDING_MODEL_ID } },
+        points: [point.id],
+        wait: true,
+      });
+      stamped += 1;
+    }
+
+    // The filter excludes points as soon as they are stamped, so the cursor from
+    // this response still points at the first point that has not been seen yet.
+    const next = page.next_page_offset;
+    if (next === undefined || next === null) break;
+    offset = typeof next === "string" ? next : JSON.stringify(next);
+  }
+
+  if (stamped === 0) return;
+
+  const rows = await labelUnlabeledEmbeddingModel(EMBEDDING_MODEL_ID, embeddingDimension ?? 0);
+  console.warn(
+    JSON.stringify({
+      event: "embedding.model.backfilled",
+      model: EMBEDDING_MODEL_ID,
+      vectors: stamped,
+      documents: rows,
+      complete: stamped < LEGACY_LABEL_LIMIT,
+    }),
+  );
+}
+
 async function ensureCollection(): Promise<void> {
   const collections = await qdrant.getCollections();
   const exists = collections.collections.some((collection) => collection.name === env.QDRANT_COLLECTION);
   // Discover the model's dimension dynamically. Do not silently reuse a collection
   // created with a different embedding model/dimension.
   const probe = await embeddings.embedQuery("RAG collection dimension probe");
+  // The dimension check below is what makes labelling old vectors with the
+  // current model truthful: same width means the same space as far as this
+  // deployment can tell.
+  embeddingDimension = probe.length;
 
   if (exists) {
     const details = await qdrant.getCollection(env.QDRANT_COLLECTION);
@@ -88,7 +205,8 @@ async function ensureCollection(): Promise<void> {
           "Use the original embedding model or rebuild the collection and re-index documents.",
       );
     }
-    await ensureWorkspaceIndex();
+    await ensurePayloadIndexes();
+    await labelLegacyVectors();
     return;
   }
 
@@ -111,7 +229,8 @@ async function ensureCollection(): Promise<void> {
     if (size !== probe.length) throw error;
   }
 
-  await ensureWorkspaceIndex();
+  // A brand new collection has no legacy points to label.
+  await ensurePayloadIndexes();
 }
 
 export async function getVectorStore(): Promise<QdrantVectorStore> {
@@ -138,7 +257,8 @@ export interface StoredChunk {
 
 /**
  * Candidate chunks for one knowledge base. The filter is applied inside Qdrant so
- * neighbours from another workspace can never leak into an answer.
+ * neither neighbours from another workspace nor vectors from another embedding
+ * model can leak into an answer.
  */
 export async function searchWorkspace(
   workspaceId: string,
@@ -146,7 +266,7 @@ export async function searchWorkspace(
   k: number,
 ): Promise<[import("@langchain/core/documents").DocumentInterface, number][]> {
   const store = await getVectorStore();
-  return store.similaritySearchWithScore(query, k, workspaceFilter(workspaceId));
+  return store.similaritySearchWithScore(query, k, retrievalFilter(workspaceId));
 }
 
 /**

@@ -24,7 +24,7 @@ import { startTrace } from "../observability/tracer.js";
 import { consolidateMemory, type LongTermMemory, loadLongTermMemory } from "../rag/memory.js";
 import { createChatModel, modelFromHeaders } from "../rag/models.js";
 import { type Candidate, type RerankerMode, rerank } from "../rag/reranker.js";
-import { searchWorkspace } from "../rag/vector-store.js";
+import { EMBEDDING_MODEL_ID, searchWorkspace } from "../rag/vector-store.js";
 import { ownerOf, requestedWorkspaceId } from "./context.js";
 
 /** Payload stored in the answer cache: the text plus its replayable envelope. */
@@ -276,6 +276,7 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
               workspaceId: workspace.id,
               provider: selection.provider,
               model: selection.model,
+              embeddingModel: EMBEDDING_MODEL_ID,
               question,
               history: historyWindow.map((message) => `${message.role}:${message.content}`),
               memory: longTerm.summary,

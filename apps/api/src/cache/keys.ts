@@ -60,6 +60,13 @@ export function answerCacheKey(input: {
   workspaceId: string;
   provider: string;
   model?: string;
+  /**
+   * Retrieval runs against one embedding space, so the same question under a
+   * different embedding model is a different question with a different answer.
+   * The `rev` counter only tracks the document *set*, which a model change does
+   * not touch.
+   */
+  embeddingModel: string;
   question: string;
   history: string[];
   memory: string;
