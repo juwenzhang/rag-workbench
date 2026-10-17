@@ -105,15 +105,31 @@ function toMessage(row: MessageRow): StoredChatMessage {
 /**
  * Sessions are scoped per browser identity (`owner`, sent as `x-user-id`), so two
  * people using the same deployment only ever see their own conversations.
+ *
+ * Passing `workspaceId` narrows that to one knowledge base: conversations belong
+ * to the base they are currently grounded in, and switching bases should switch
+ * the history with it. Rows whose `workspace_id` is null (an explicitly detached
+ * conversation) belong to no base and are therefore not listed anywhere.
  */
-export async function listSessions(owner: string, limit = 50): Promise<ChatSession[]> {
+export async function listSessions(
+  owner: string,
+  options: { workspaceId?: string | undefined; limit?: number } = {},
+): Promise<ChatSession[]> {
+  const limit = options.limit ?? 50;
+  const params: unknown[] = [owner, limit];
+  let scope = "WHERE s.owner = $1";
+  if (options.workspaceId) {
+    params.push(options.workspaceId);
+    scope += " AND s.workspace_id = $3";
+  }
+
   // Ordering uses the session row, which every append touches, so the planner can
   // walk (owner, updated_at desc) and stop after `limit` rows rather than
   // aggregating every conversation first.
   const result = await pool.query<SessionRow>(
-    `SELECT ${sessionColumns} ${sessionJoins} WHERE s.owner = $1
+    `SELECT ${sessionColumns} ${sessionJoins} ${scope}
      ORDER BY s.updated_at DESC LIMIT $2`,
-    [owner, limit],
+    params,
   );
   return result.rows.map(toSession);
 }

@@ -147,11 +147,19 @@ export default function App() {
     };
   }, [refreshWorkspaces]);
 
-  // Restore the last used conversation on first paint.
+  /**
+   * Load the list once a knowledge base is known: it is scoped to one, and asking
+   * before that would pull in every base's conversations. Later switches refresh
+   * from their own handlers, *after* re-pointing the open conversation — doing it
+   * here on every change would race that PATCH and show the old scope.
+   */
+  const sessionsLoadedRef = useRef(false);
   const restoredRef = useRef(false);
   useEffect(() => {
+    if (sessionsLoadedRef.current || !activeWorkspaceId) return;
+    sessionsLoadedRef.current = true;
     void refreshSessions();
-  }, [refreshSessions]);
+  }, [activeWorkspaceId, refreshSessions]);
 
   // Stable identity so the restore effect below can depend on it safely.
   const openSession = useCallback(async (id: string) => {

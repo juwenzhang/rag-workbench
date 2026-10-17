@@ -6,11 +6,31 @@ import { cacheDelete, cacheGetJson, cacheIncr, cacheRedis, cacheSetJson } from "
  * List caches are keyed by owner, which means invalidation is an exact `DEL`
  * rather than a key-space scan. Anything that changes a counter shown in these
  * lists must invalidate them, or the sidebar will render stale numbers.
+ *
+ * The session list is additionally scoped by knowledge base, so it carries a
+ * generation number: adding or moving one conversation must retire every
+ * per-base variant without knowing which ones exist.
  */
 export const listCacheKeys = {
   workspaces: (owner: string) => `rag:cache:list:workspaces:${owner}`,
-  sessions: (owner: string) => `rag:cache:list:sessions:${owner}`,
+  sessions: (owner: string, workspaceId: string | null, rev: string) =>
+    `rag:cache:list:sessions:${owner}:${workspaceId ?? "all"}:${rev}`,
 };
+
+const sessionListRevKey = (owner: string) => `rag:cache:sessrev:${owner}`;
+
+/**
+ * Generation of this owner's session lists. Falls back to "0" when Redis is
+ * unreachable: a cache miss costs one query, which is the safe direction.
+ */
+export async function readSessionListRev(owner: string): Promise<string> {
+  if (!env.CACHE_ENABLED) return "0";
+  try {
+    return (await cacheRedis.get(sessionListRevKey(owner))) ?? "0";
+  } catch {
+    return "0";
+  }
+}
 
 export async function readListCache<T>(key: string): Promise<T | null> {
   if (!env.CACHE_ENABLED) return null;
@@ -132,6 +152,12 @@ export async function invalidateWorkspaceList(owner: string): Promise<void> {
   await cacheDelete(listCacheKeys.workspaces(owner));
 }
 
+/**
+ * Retire every cached session list for this owner in one command — the list has
+ * one entry per knowledge base, and scanning for them would be neither atomic
+ * nor cheap.
+ */
 export async function invalidateSessionList(owner: string): Promise<void> {
-  await cacheDelete(listCacheKeys.sessions(owner));
+  if (!env.CACHE_ENABLED) return;
+  await cacheIncr(sessionListRevKey(owner));
 }

@@ -30,7 +30,7 @@ export function SessionList({ sessions, activeId, loading, onSelect, onCreate, o
       {loading && sessions.length === 0 ? (
         <div className="session-empty">正在载入会话…</div>
       ) : sessions.length === 0 ? (
-        <div className="session-empty">还没有会话，提问即自动创建。</div>
+        <div className="session-empty">这个知识库还没有对话，提问即自动创建。</div>
       ) : (
         <div className="session-list">
           {sessions.map((session) => (
@@ -54,7 +54,6 @@ export function SessionList({ sessions, activeId, loading, onSelect, onCreate, o
                   {session.memoryCount > 0 && <> · 记忆 {session.memoryCount}</>}
                   {session.lastMessageAt && <> · {formatTime(session.lastMessageAt)}</>}
                 </small>
-                {session.workspaceName && <small className="session-row-scope">{session.workspaceName}</small>}
               </span>
               <span className="session-row-actions">
                 <button

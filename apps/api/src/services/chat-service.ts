@@ -128,6 +128,9 @@ export async function answerQuestion(ctx: ServiceContext, input: AskInput): Prom
   const session = existing ?? (await createSession(ctx.owner, deriveTitle(question), workspace.id));
   if (existing && existing.workspaceId !== workspace.id) {
     await updateSession(existing.id, { workspaceId: workspace.id });
+    // The conversation just moved between knowledge bases: the sidebar lists are
+    // scoped per base, so both the old and the new list are now wrong.
+    await invalidateSessionList(ctx.owner);
   }
 
   const userMessage = await appendMessage({

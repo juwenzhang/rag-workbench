@@ -106,12 +106,6 @@
   font-size: 10px;
 }
 
-/* Higher specificity than `.session-row-copy small`, so no !important is needed. */
-.session-row-copy .session-row-scope {
-  color: var(--accent);
-  font-size: 9px;
-}
-
 .session-row-actions {
   display: flex;
   gap: 2px;
