@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { env } from "../config/env.js";
-import { schema } from "./schema.js";
+import { env } from "../config/env";
+import { schema } from "./schema";
 
 const { Pool } = pg;
 
@@ -57,3 +57,11 @@ export function poolStats(): {
  * (CTEs, `FOR UPDATE SKIP LOCKED`, window functions).
  */
 export const db = drizzle(pool, { schema });
+
+/**
+ * Liveness round-trip for the health probe. A query is the only honest test:
+ * an idle pooled client can look healthy while the server has gone away.
+ */
+export async function pingDatabase(): Promise<void> {
+  await pool.query("SELECT 1");
+}

@@ -1,8 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    // Bundled output (scripts/build.mjs) resolves specifiers itself, so imports
+    // are written the way they are read: `./db/pool`, no `.js` suffix.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "types": ["node", "vitest/globals"],
     "noEmit": true
   },

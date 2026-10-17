@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatRequestSchema, documentStatusSchema } from "../../../packages/contracts/src/index.js";
+import { chatRequestSchema, documentStatusSchema } from "../../../packages/contracts/src/index";
 
 describe("shared API contracts", () => {
   it("validates the chat request and defaults history", () => {

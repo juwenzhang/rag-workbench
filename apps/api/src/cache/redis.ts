@@ -1,5 +1,5 @@
 import { Redis } from "ioredis";
-import { env } from "../config/env.js";
+import { env } from "../config/env";
 
 /**
  * Separate connection from the queue client: cache traffic must never wait

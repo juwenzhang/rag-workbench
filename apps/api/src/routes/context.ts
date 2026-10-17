@@ -1,7 +1,12 @@
-import type { Workspace } from "@rag/contracts";
-import { ensureDefaultWorkspace, getWorkspace } from "../db/workspaces.js";
+import type { ServiceContext, ServiceLogger } from "../services/context";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+
+/**
+ * Header parsing only. Resolving *which* knowledge base a request targets is a
+ * business decision and lives in `services/workspaces-service.ts`; this file must
+ * not reach for the database.
+ */
 
 /**
  * Browser identity. Each visitor owns their conversations and knowledge bases,
@@ -20,24 +25,16 @@ export function requestedWorkspaceId(request: { headers: Record<string, unknown>
   return UUID_PATTERN.test(trimmed) ? trimmed : null;
 }
 
-/**
- * The knowledge base a request operates on. Clients always send one, but the API
- * stays usable without it by falling back to the owner's first workspace, which
- * is created on demand so there is never a "pick something first" dead end.
- */
-export async function activeWorkspace(request: { headers: Record<string, unknown> }): Promise<Workspace> {
-  const owner = ownerOf(request);
-  const requested = requestedWorkspaceId(request);
-  if (requested) {
-    const workspace = await getWorkspace(requested, owner);
-    if (workspace) return workspace;
-  }
-  return ensureDefaultWorkspace(owner);
-}
-
-/** Resolve an explicitly requested workspace, or null when absent or not owned. */
-export async function ownedWorkspace(request: { headers: Record<string, unknown> }): Promise<Workspace | null> {
-  const requested = requestedWorkspaceId(request);
-  if (!requested) return null;
-  return getWorkspace(requested, ownerOf(request));
+/** Adapts an incoming request to the shape the service layer understands. */
+export function serviceContext(request: {
+  headers: Record<string, unknown>;
+  id: string;
+  log: ServiceLogger;
+}): ServiceContext {
+  return {
+    owner: ownerOf(request),
+    requestedWorkspaceId: requestedWorkspaceId(request),
+    logger: request.log,
+    requestId: request.id,
+  };
 }

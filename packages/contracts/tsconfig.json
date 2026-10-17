@@ -1,5 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext", "noEmit": true },
+  "compilerOptions": {
+    // Same convention as the API: relative imports carry no extension; the
+    // emitted module is bundled (scripts/build.mjs) so runtime resolution works.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true
+  },
   "include": ["src/**/*.ts"]
 }

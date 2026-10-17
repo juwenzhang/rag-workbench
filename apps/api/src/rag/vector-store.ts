@@ -1,9 +1,9 @@
 import { OllamaEmbeddings } from "@langchain/ollama";
 import { QdrantVectorStore } from "@langchain/qdrant";
 import { QdrantClient } from "@qdrant/js-client-rest";
-import { CachedEmbeddings } from "../cache/embeddings.js";
-import { env } from "../config/env.js";
-import { labelUnlabeledEmbeddingModel } from "../db/documents.js";
+import { CachedEmbeddings } from "../cache/embeddings";
+import { env } from "../config/env";
+import { labelUnlabeledEmbeddingModel } from "../db/documents";
 
 /**
  * Identity of the vector space everything is expected to live in. Stored on each

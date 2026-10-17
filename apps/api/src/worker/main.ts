@@ -3,13 +3,13 @@ import { createServer } from "node:http";
 import type { ConnectionOptions } from "bullmq";
 import { Worker } from "bullmq";
 import { Redis } from "ioredis";
-import { env } from "../config/env.js";
-import { runMigrations } from "../db/migrate.js";
-import { pool } from "../db/pool.js";
-import { metricsContentType, renderMetrics } from "../observability/metrics.js";
-import { createSweepLock, enqueueIndexJob, INDEX_QUEUE_NAME, type IndexJobData, isJobOwning } from "../queue/index.js";
-import { beginIndexJob, indexDocument, listQueuedDocuments, requeueStaleIndexing } from "../rag/indexing.js";
-import { getVectorStore } from "../rag/vector-store.js";
+import { env } from "../config/env";
+import { runMigrations } from "../db/migrate";
+import { pool } from "../db/pool";
+import { metricsContentType, renderMetrics } from "../observability/metrics";
+import { createSweepLock, enqueueIndexJob, INDEX_QUEUE_NAME, type IndexJobData, isJobOwning } from "../queue/index";
+import { beginIndexJob, indexDocument, listQueuedDocuments, requeueStaleIndexing } from "../rag/indexing";
+import { getVectorStore } from "../rag/vector-store";
 
 function log(event: string, fields: Record<string, unknown> = {}): void {
   console.info(JSON.stringify({ event, ...fields }));

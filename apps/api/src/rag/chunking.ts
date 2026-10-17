@@ -1,6 +1,6 @@
 import { Document } from "@langchain/core/documents";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
-import { env } from "../config/env.js";
+import { env } from "../config/env";
 
 export interface ChunkSource {
   documentId: string;

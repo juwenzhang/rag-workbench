@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { LlmProvider, LlmSelection, ProviderMeta } from "./models.js";
-import { llmProviderSchema, llmSelectionSchema, PROVIDERS, providerMeta } from "./models.js";
+import type { LlmProvider, LlmSelection, ProviderMeta } from "./models";
+import { llmProviderSchema, llmSelectionSchema, PROVIDERS, providerMeta } from "./models";
 
 export type { LlmProvider, LlmSelection, ProviderMeta };
 export { llmProviderSchema, llmSelectionSchema, PROVIDERS, providerMeta };

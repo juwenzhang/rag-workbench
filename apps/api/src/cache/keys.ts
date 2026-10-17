@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { env } from "../config/env.js";
-import { cacheDelete, cacheGetJson, cacheIncr, cacheRedis, cacheSetJson } from "./redis.js";
+import { env } from "../config/env";
+import { cacheDelete, cacheGetJson, cacheIncr, cacheRedis, cacheSetJson } from "./redis";
 
 /**
  * List caches are keyed by owner, which means invalidation is an exact `DEL`

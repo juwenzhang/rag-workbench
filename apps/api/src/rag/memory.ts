@@ -1,6 +1,6 @@
-import { env } from "../config/env.js";
-import { countMessages, getSummaryState, listMemories, listMessagesSince, saveMemoryState } from "../db/sessions.js";
-import { createChatModel, type ModelRequest } from "./models.js";
+import { env } from "../config/env";
+import { countMessages, getSummaryState, listMemories, listMessagesSince, saveMemoryState } from "../db/sessions";
+import { createChatModel, type ModelRequest } from "./models";
 
 /**
  * Two-tier conversation memory.

@@ -1,8 +1,8 @@
 import client from "prom-client";
-import { cacheStats } from "../cache/redis.js";
-import { env } from "../config/env.js";
-import { pool } from "../db/pool.js";
-import { indexQueue } from "../queue/index.js";
+import { cacheStats } from "../cache/redis";
+import { env } from "../config/env";
+import { pool } from "../db/pool";
+import { indexQueue } from "../queue/index";
 
 /**
  * Default metrics (event loop lag, GC pauses, memory) are the two signals that

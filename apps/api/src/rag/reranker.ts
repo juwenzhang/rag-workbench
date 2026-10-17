@@ -1,6 +1,6 @@
 import type { Document } from "@langchain/core/documents";
 import { ChatDeepSeek } from "@langchain/deepseek";
-import { env } from "../config/env.js";
+import { env } from "../config/env";
 
 export type RerankerMode = "off" | "heuristic" | "llm";
 

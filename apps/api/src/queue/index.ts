@@ -1,7 +1,7 @@
 import type { ConnectionOptions } from "bullmq";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
-import { env } from "../config/env.js";
+import { env } from "../config/env";
 
 export const INDEX_QUEUE_NAME = "document-index";
 

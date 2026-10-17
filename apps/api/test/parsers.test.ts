@@ -4,7 +4,7 @@ import {
   EmptyDocumentError,
   TextDocumentParser,
   UnsupportedDocumentTypeError,
-} from "../src/documents/parsers.js";
+} from "../src/documents/parsers";
 
 describe("DocumentParserRegistry", () => {
   const registry = new DocumentParserRegistry([new TextDocumentParser()]);

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ChatSession, ChatSource, MemoryFact, StoredChatMessage } from "@rag/contracts";
-import { pool } from "./pool.js";
+import { pool } from "./pool";
 
 interface SessionRow {
   id: string;

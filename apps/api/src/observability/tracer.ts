@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { db } from "../db/pool.js";
-import { traceRuns, traceSteps } from "../db/schema.js";
-import { chatStepDuration } from "./metrics.js";
+import { db } from "../db/pool";
+import { traceRuns, traceSteps } from "../db/schema";
+import { chatStepDuration } from "./metrics";
 
 /**
  * The vocabulary here is LangGraph's on purpose. The D-stage migration will emit

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { bumpWorkspaceRev } from "../cache/keys.js";
-import { env } from "../config/env.js";
-import { updateIndexStage } from "../db/documents.js";
-import { db, pool } from "../db/pool.js";
-import { documentContents, documents } from "../db/schema.js";
-import { chunkDocument } from "./chunking.js";
-import { currentEmbeddingDim, deleteVectorsForDocument, EMBEDDING_MODEL_ID, getVectorStore } from "./vector-store.js";
+import { bumpWorkspaceRev } from "../cache/keys";
+import { env } from "../config/env";
+import { updateIndexStage } from "../db/documents";
+import { db, pool } from "../db/pool";
+import { documentContents, documents } from "../db/schema";
+import { chunkDocument } from "./chunking";
+import { currentEmbeddingDim, deleteVectorsForDocument, EMBEDDING_MODEL_ID, getVectorStore } from "./vector-store";
 
 export interface IndexJob {
   id: string;

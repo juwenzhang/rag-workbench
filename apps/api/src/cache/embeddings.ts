@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Embeddings } from "@langchain/core/embeddings";
 import { Embeddings as BaseEmbeddings } from "@langchain/core/embeddings";
-import { cacheGetVector, cacheSetVector, cacheStats } from "./redis.js";
+import { cacheGetVector, cacheSetVector, cacheStats } from "./redis";
 
 /**
  * Wraps any embedding model with Redis-backed memoisation by implementing the

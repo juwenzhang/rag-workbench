@@ -1,6 +1,6 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { type LlmProvider, providerMeta } from "@rag/contracts";
-import { env } from "../config/env.js";
+import { env } from "../config/env";
 
 export interface ModelRequest {
   provider: LlmProvider;
@@ -22,13 +22,6 @@ export interface ResolvedModel {
   model: BaseChatModel;
   provider: LlmProvider;
   modelName: string;
-}
-
-function firstString(...values: unknown[]): string | undefined {
-  for (const value of values) {
-    if (typeof value === "string" && value.trim()) return value.trim();
-  }
-  return undefined;
 }
 
 /**
@@ -110,26 +103,4 @@ export async function createChatModel(request: ModelRequest): Promise<ResolvedMo
       };
     }
   }
-}
-
-/** Reads the per-request model choice from headers and validates it. */
-export function modelFromHeaders(headers: Record<string, unknown>): HeaderSelection {
-  const providerHeader = firstString(headers["x-llm-provider"]);
-  const provider =
-    providerHeader &&
-    (["deepseek", "openai", "anthropic", "google", "ollama"] as const).includes(providerHeader as LlmProvider)
-      ? (providerHeader as LlmProvider)
-      : "deepseek";
-
-  const baseUrl = firstString(headers["x-llm-base-url"]);
-  const meta = providerMeta(provider);
-  // Only providers that advertise a gateway field may override the endpoint.
-  const gateway = meta.allowsBaseUrl && baseUrl && /^https?:\/\//.test(baseUrl) ? baseUrl : undefined;
-  const apiKey = firstString(headers["x-llm-key"], headers["x-deepseek-api-key"]);
-  return {
-    provider,
-    model: firstString(headers["x-llm-model"]) ?? meta.defaultModel,
-    ...(gateway ? { baseUrl: gateway } : {}),
-    ...(apiKey ? { apiKey } : {}),
-  };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkDocument } from "../src/rag/chunking.js";
+import { chunkDocument } from "../src/rag/chunking";
 
 describe("chunkDocument", () => {
   it("preserves source metadata and adds stable chunk indexes", async () => {

@@ -4,7 +4,8 @@
     "outDir": "dist",
     "noEmit": false,
     "declaration": true,
-    "emitDeclarationOnly": false,
+    // JS comes from the bundler; `tsc` is only the type emitter here.
+    "emitDeclarationOnly": true,
     "rootDir": "src",
     "types": []
   },

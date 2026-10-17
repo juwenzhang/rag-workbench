@@ -4,18 +4,17 @@ import { FastifyAdapter } from "@bull-board/fastify";
 import multipart from "@fastify/multipart";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import Fastify from "fastify";
-import { cacheStats } from "./cache/redis.js";
-import { env } from "./config/env.js";
-import { runMigrations } from "./db/migrate.js";
-import { pool, poolStats } from "./db/pool.js";
-import { metricsContentType, renderMetrics } from "./observability/metrics.js";
-import { closeIndexQueue, indexQueue, queueHealth } from "./queue/index.js";
-import { qdrant } from "./rag/vector-store.js";
-import { registerChatRoutes } from "./routes/chat.js";
-import { registerDocumentRoutes } from "./routes/documents.js";
-import { registerInsightRoutes } from "./routes/insights.js";
-import { registerSessionRoutes } from "./routes/sessions.js";
-import { registerWorkspaceRoutes } from "./routes/workspaces.js";
+import { env } from "./config/env";
+import { runMigrations } from "./db/migrate";
+import { pool } from "./db/pool";
+import { metricsContentType, renderMetrics } from "./observability/metrics";
+import { closeIndexQueue, indexQueue } from "./queue/index";
+import { registerChatRoutes } from "./routes/chat";
+import { registerDocumentRoutes } from "./routes/documents";
+import { registerHealthRoute } from "./routes/health";
+import { registerInsightRoutes } from "./routes/insights";
+import { registerSessionRoutes } from "./routes/sessions";
+import { registerWorkspaceRoutes } from "./routes/workspaces";
 
 /**
  * Fastify types the handler error as `unknown`, so narrow it before reading `statusCode`.
@@ -97,51 +96,7 @@ export async function buildServer() {
     },
   });
 
-  app.get("/api/health", async (request, reply) => {
-    const headerKey = request.headers["x-deepseek-api-key"];
-    const hasKey = (typeof headerKey === "string" && headerKey.trim().length > 0) || Boolean(env.DEEPSEEK_API_KEY);
-    const services: Record<string, "ok" | "error"> = {
-      postgres: "error",
-      qdrant: "error",
-      ollama: "error",
-      deepseek_config: hasKey ? "ok" : "error",
-    };
-
-    const stats = poolStats();
-    try {
-      await pool.query("SELECT 1");
-      services.postgres = "ok";
-    } catch {
-      /* health output records degradation */
-    }
-    try {
-      await qdrant.getCollections();
-      services.qdrant = "ok";
-    } catch {
-      /* health output records degradation */
-    }
-    try {
-      const response = await fetch(`${env.OLLAMA_BASE_URL.replace(/\/$/, "")}/api/tags`, {
-        signal: AbortSignal.timeout(1500),
-      });
-      if (response.ok) services.ollama = "ok";
-    } catch {
-      /* health output records degradation */
-    }
-
-    const queue = await queueHealth();
-    services.index_queue = queue.ok ? "ok" : "error";
-    // Hit rate is the only honest way to tell whether caching actually pays off.
-    const cache = { ...cacheStats };
-
-    const dependenciesHealthy = Object.values(services).every((status) => status === "ok");
-    // Half the pool queueing for a connection means we are at capacity: report it
-    // so orchestrators can shed load rather than timing clients out silently.
-    const saturated = stats.waiting > 0 && stats.waiting >= stats.max / 2;
-    const status = dependenciesHealthy && !saturated ? "ok" : "degraded";
-    return reply.code(status === "ok" ? 200 : 503).send({ status, services, pool: stats, queue: queue.counts, cache });
-  });
-
+  await registerHealthRoute(app);
   await registerWorkspaceRoutes(app);
   await registerDocumentRoutes(app);
   await registerSessionRoutes(app);

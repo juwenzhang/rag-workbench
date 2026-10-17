@@ -1,5 +1,5 @@
 import type { DocumentRecord, IndexStage } from "@rag/contracts";
-import { pool } from "./pool.js";
+import { pool } from "./pool";
 
 interface DocumentRow {
   id: string;
@@ -115,6 +115,35 @@ export async function labelUnlabeledEmbeddingModel(model: string, dim: number): 
     [model, dim],
   );
   return result.rowCount ?? 0;
+}
+
+/**
+ * Claim a document for deletion. Only a settled row may transition: one that is
+ * being indexed is refused, because dropping it mid-flight would leave the worker
+ * writing vectors for a row that no longer exists.
+ *
+ * Returns false when the row moved under us (already deleting, or gone).
+ */
+export async function markDocumentDeleting(id: string, workspaceId: string): Promise<boolean> {
+  const result = await pool.query(
+    `UPDATE documents SET status = 'deleting', updated_at = NOW()
+     WHERE id = $1 AND workspace_id = $2 AND status IN ('queued', 'ready', 'failed', 'delete_failed') RETURNING id`,
+    [id, workspaceId],
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
+/** The row is only removed once its vectors are gone. */
+export async function deleteDocumentRow(id: string, workspaceId: string): Promise<void> {
+  await pool.query(`DELETE FROM documents WHERE id = $1 AND workspace_id = $2`, [id, workspaceId]);
+}
+
+/** Vector cleanup failed: keep the row visible as a retryable failure. */
+export async function markDocumentDeleteFailed(id: string, message: string): Promise<void> {
+  await pool.query(
+    `UPDATE documents SET status = 'delete_failed', error_message = $2, updated_at = NOW() WHERE id = $1`,
+    [id, message.slice(0, 2000)],
+  );
 }
 
 /** Document ids of a knowledge base; used to clean up vectors when one is deleted. */

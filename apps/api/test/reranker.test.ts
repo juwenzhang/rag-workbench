@@ -1,6 +1,6 @@
 import { Document } from "@langchain/core/documents";
 import { describe, expect, it } from "vitest";
-import { type Candidate, lexicalOverlap, rerank, tokenize } from "../src/rag/reranker.js";
+import { type Candidate, lexicalOverlap, rerank, tokenize } from "../src/rag/reranker";
 
 function candidate(text: string, vectorScore: number): Candidate {
   return { doc: new Document({ pageContent: text }), vectorScore };

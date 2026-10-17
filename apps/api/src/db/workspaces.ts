@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Workspace } from "@rag/contracts";
-import { pool } from "./pool.js";
+import { pool } from "./pool";
 
 interface WorkspaceRow {
   id: string;
