@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { DocumentChunk, DocumentRecord } from "@rag/contracts";
-import { bumpWorkspaceRev } from "../cache/keys";
+import { bumpWorkspaceGeneration } from "../cache/workspace-generation";
 import {
   deleteDocumentRow,
   findDocumentByHash,
@@ -100,7 +100,7 @@ async function reuseExisting(input: {
       await enqueueIndexJob({ documentId: requeued.id, workspaceId }, { replace: true });
       // The document leaves the searchable set until it is re-embedded, so
       // answers cached against the previous set must not be replayed.
-      await bumpWorkspaceRev(workspaceId);
+      await bumpWorkspaceGeneration(workspaceId);
       return {
         document: requeued,
         message: `${name}的内容已经存在，但此前由「${existing.embeddingModel}」索引，与当前模型不是同一个向量空间，已重新排队按当前模型重建向量。`,
@@ -321,7 +321,7 @@ export async function removeDocument(ctx: ServiceContext, id: string): Promise<v
     await deleteDocumentRow(id, workspace.id);
     // Its chunks are gone: retire cached answers that still cite this document,
     // and flag the citations older answers already recorded.
-    await bumpWorkspaceRev(workspace.id);
+    await bumpWorkspaceGeneration(workspace.id);
     await markSourcesMissing(id, workspace.id);
   } catch (error) {
     ctx.logger.error({ err: error, documentId: id }, "Document vector deletion failed");

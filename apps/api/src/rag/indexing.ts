@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { bumpWorkspaceRev } from "../cache/keys";
+import { bumpWorkspaceGeneration } from "../cache/workspace-generation";
 import { env } from "../config/env";
 import { updateIndexStage } from "../db/documents";
 import { db, pool } from "../db/pool";
@@ -136,7 +136,7 @@ export async function indexDocument(job: IndexJob): Promise<void> {
     );
     // The searchable set just grew: retire every cached answer for this base so
     // the next question is answered with these chunks in scope.
-    await bumpWorkspaceRev(job.workspace_id);
+    await bumpWorkspaceGeneration(job.workspace_id);
 
     console.info(
       JSON.stringify({

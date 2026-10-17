@@ -1,47 +1,40 @@
-import { createHash } from "node:crypto";
 import type { Embeddings } from "@langchain/core/embeddings";
 import { Embeddings as BaseEmbeddings } from "@langchain/core/embeddings";
-import { cacheGetVector, cacheSetVector, cacheStats } from "./redis";
+import { cacheStats } from "./stats";
+import { readEmbedding, writeEmbedding } from "./vector-cache";
 
 /**
- * Wraps any embedding model with Redis-backed memoisation by implementing the
+ * Wraps any embedding model with cache-backed memoisation by implementing the
  * standard `Embeddings` contract — so callers (including the vector store) stay
  * unchanged and nothing downstream needs to know caching exists.
  *
- * The namespace carries the model identity: switching embedding models must not
- * silently reuse vectors from a different vector space.
+ * Key layout, hashing and the storage format live in `vector-cache`; this class
+ * only decides *when* to look up, and counts the outcomes.
  */
 export class CachedEmbeddings extends BaseEmbeddings {
   constructor(
     private readonly underlying: Embeddings,
-    private readonly namespace: string,
-    private readonly ttlMs: number,
+    private readonly model: string,
   ) {
     super({});
   }
 
-  private key(text: string): string {
-    return `rag:emb:${this.namespace}:${createHash("sha256").update(text).digest("hex")}`;
-  }
-
   async embedQuery(text: string): Promise<number[]> {
-    const key = this.key(text);
-    const cached = await cacheGetVector(key);
+    const cached = await readEmbedding(this.model, text);
     if (cached) {
       cacheStats.embeddingHits += 1;
       return cached;
     }
     cacheStats.embeddingMisses += 1;
     const vector = await this.underlying.embedQuery(text);
-    await cacheSetVector(key, vector, this.ttlMs);
+    await writeEmbedding(this.model, text, vector);
     return vector;
   }
 
   async embedDocuments(texts: string[]): Promise<number[][]> {
     if (texts.length === 0) return [];
 
-    const keys = texts.map((text) => this.key(text));
-    const results: (number[] | null)[] = await Promise.all(keys.map((key) => cacheGetVector(key)));
+    const results: (number[] | null)[] = await Promise.all(texts.map((text) => readEmbedding(this.model, text)));
 
     const missingIndexes: number[] = [];
     results.forEach((value, index) => {
@@ -55,7 +48,7 @@ export class CachedEmbeddings extends BaseEmbeddings {
       const missingTexts = missingIndexes.map((index) => texts[index]!);
       const computed = await this.underlying.embedDocuments(missingTexts);
       await Promise.all(
-        missingIndexes.map((textIndex, position) => cacheSetVector(keys[textIndex]!, computed[position]!, this.ttlMs)),
+        missingIndexes.map((textIndex, position) => writeEmbedding(this.model, texts[textIndex]!, computed[position]!)),
       );
       missingIndexes.forEach((textIndex, position) => {
         results[textIndex] = computed[position] ?? null;

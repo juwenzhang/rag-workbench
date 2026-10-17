@@ -83,9 +83,6 @@ export async function cacheDelete(...keys: string[]): Promise<void> {
   }
 }
 
-/** Mutable counters for hit-rate reporting; cheap enough to keep in process. */
-export const cacheStats = { embeddingHits: 0, embeddingMisses: 0, answerHits: 0, answerMisses: 0 };
-
 export async function closeCache(): Promise<void> {
   await cacheRedis.quit().catch(() => undefined);
 }

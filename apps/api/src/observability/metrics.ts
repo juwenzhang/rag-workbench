@@ -1,5 +1,5 @@
 import client from "prom-client";
-import { cacheStats } from "../cache/redis";
+import { cacheStats } from "../cache/stats";
 import { env } from "../config/env";
 import { pool } from "../db/pool";
 import { indexQueue } from "../queue/index";

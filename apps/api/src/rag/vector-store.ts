@@ -27,7 +27,7 @@ const ollamaEmbeddings = new OllamaEmbeddings({
  * round-trip to Ollama.
  */
 export const embeddings = env.CACHE_ENABLED
-  ? new CachedEmbeddings(ollamaEmbeddings, EMBEDDING_MODEL_ID, env.EMBEDDING_CACHE_TTL_MS)
+  ? new CachedEmbeddings(ollamaEmbeddings, EMBEDDING_MODEL_ID)
   : ollamaEmbeddings;
 
 export const qdrant = new QdrantClient({ url: env.QDRANT_URL });

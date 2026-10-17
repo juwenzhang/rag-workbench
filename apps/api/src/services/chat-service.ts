@@ -3,16 +3,16 @@ import { ChatPromptTemplate, MessagesPlaceholder } from "@langchain/core/prompts
 import type { ChatSource } from "@rag/contracts";
 import { providerMeta } from "@rag/contracts";
 import {
+  type AnswerIdentity,
   acquireAnswerLock,
-  answerCacheKey,
-  awaitCachedAnswer,
-  invalidateSessionList,
-  readAnswerCache,
-  readWorkspaceRev,
+  awaitAnswer,
+  readAnswer,
   releaseAnswerLock,
-  writeAnswerCache,
-} from "../cache/keys";
-import { cacheStats } from "../cache/redis";
+  writeAnswer,
+} from "../cache/answer-cache";
+import { invalidateSessionList } from "../cache/session-list";
+import { cacheStats } from "../cache/stats";
+import { readWorkspaceGeneration } from "../cache/workspace-generation";
 import { env } from "../config/env";
 import { listReadyDocumentIds } from "../db/documents";
 import { appendMessage, createSession, getSession, listRecentMessages, updateSession } from "../db/sessions";
@@ -171,9 +171,9 @@ export async function answerQuestion(ctx: ServiceContext, input: AskInput): Prom
     });
   }
 
-  // Set while this request owns the generation lock for an answer key, cleared
-  // on release. Declared outside the try so catch can always release it.
-  let heldAnswerKey: string | null = null;
+  // Set while this request owns the generation lock for an answer, cleared on
+  // release. Declared outside the try so catch can always release it.
+  let heldIdentity: AnswerIdentity | null = null;
   const start = performance.now();
   try {
     // Short-term window: verbatim recent turns; long-term: summary + facts.
@@ -191,11 +191,13 @@ export async function answerQuestion(ctx: ServiceContext, input: AskInput): Prom
     // indexed or deleted, earlier answers for this base are retired. A null
     // generation means Redis is unreachable, so caching is skipped entirely
     // rather than risking an answer built from a stale document set.
-    const workspaceRev = cacheWanted ? await readWorkspaceRev(workspace.id) : null;
-    const cacheable = cacheWanted && workspaceRev !== null;
-    const answerKey =
-      cacheable && workspaceRev !== null
-        ? answerCacheKey({
+    const generation = cacheWanted ? await readWorkspaceGeneration(workspace.id) : null;
+    // What makes this answer unique. The cache owns the digest; the pipeline only
+    // states which inputs can change the result.
+    const identity: AnswerIdentity | null =
+      generation === null
+        ? null
+        : {
             workspaceId: workspace.id,
             provider: selection.provider,
             model: selection.model,
@@ -206,10 +208,9 @@ export async function answerQuestion(ctx: ServiceContext, input: AskInput): Prom
             facts: longTerm.facts,
             rerankMode: mode,
             topK: env.RETRIEVAL_TOP_K,
-            candidateK: candidateK,
-            rev: workspaceRev,
-          })
-        : null;
+            candidateK,
+            generation,
+          };
 
     /**
      * Replay a cached answer: written to history exactly like a freshly generated
@@ -236,16 +237,16 @@ export async function answerQuestion(ctx: ServiceContext, input: AskInput): Prom
       return finish(cached.envelope);
     };
 
-    if (answerKey) {
-      const cached = await readAnswerCache<CachedAnswer>(answerKey);
+    if (identity) {
+      const cached = await readAnswer<CachedAnswer>(identity);
       if (cached) return await serveFromCache(cached);
 
       // Stampede guard: if a peer is already generating this exact answer, wait
       // briefly for its result rather than paying for a second generation.
-      if (await acquireAnswerLock(answerKey, 60_000)) {
-        heldAnswerKey = answerKey;
+      if (await acquireAnswerLock(identity, 60_000)) {
+        heldIdentity = identity;
       } else {
-        const shared = await awaitCachedAnswer<CachedAnswer>(answerKey, 2_000);
+        const shared = await awaitAnswer<CachedAnswer>(identity, 2_000);
         if (shared) return await serveFromCache(shared);
       }
     }
@@ -426,11 +427,11 @@ export async function answerQuestion(ctx: ServiceContext, input: AskInput): Prom
       memory: { ...memory, consolidated, windowSize: historyWindow.length },
     };
     // A half-generated answer must never enter the cache: the client left early.
-    if (answerKey && !aborted()) await writeAnswerCache(answerKey, { answer, sources, envelope });
+    if (identity && !aborted()) await writeAnswer(identity, { answer, sources, envelope });
     // Released only after the cache is filled, so a waiting peer picks it up.
-    if (heldAnswerKey) {
-      await releaseAnswerLock(heldAnswerKey);
-      heldAnswerKey = null;
+    if (heldIdentity) {
+      await releaseAnswerLock(heldIdentity);
+      heldIdentity = null;
     }
     cacheStats.answerMisses += 1;
     chatTotal.inc({ status: "ok", cache: "miss" });
@@ -442,9 +443,9 @@ export async function answerQuestion(ctx: ServiceContext, input: AskInput): Prom
     return finish(envelope);
   } catch (error) {
     // Never leave peers waiting on a generation that failed.
-    if (heldAnswerKey) {
-      await releaseAnswerLock(heldAnswerKey);
-      heldAnswerKey = null;
+    if (heldIdentity) {
+      await releaseAnswerLock(heldIdentity);
+      heldIdentity = null;
     }
     ctx.logger.error({ err: error, requestId: ctx.requestId, sessionId: session.id }, "RAG chat failed");
     chatTotal.inc({ status: "error", cache: "miss" });

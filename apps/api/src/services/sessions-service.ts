@@ -1,5 +1,5 @@
 import type { ChatSession, MemoryFact, StoredChatMessage } from "@rag/contracts";
-import { invalidateSessionList, listCacheKeys, readListCache, readSessionListRev, writeListCache } from "../cache/keys";
+import { invalidateSessionList, readSessionList, writeSessionList } from "../cache/session-list";
 import {
   createSession,
   deleteSession,
@@ -26,15 +26,13 @@ const SESSION_LIST_LIMIT = 50;
  */
 export async function listOwnedSessions(ctx: ServiceContext): Promise<{ sessions: ChatSession[] }> {
   const workspaceId = ctx.requestedWorkspaceId;
-  const rev = await readSessionListRev(ctx.owner);
-  const key = listCacheKeys.sessions(ctx.owner, workspaceId, rev);
-  const cached = await readListCache<{ sessions: ChatSession[] }>(key);
+  const cached = await readSessionList(ctx.owner, workspaceId);
   if (cached) return cached;
 
   const payload = {
     sessions: await listSessions(ctx.owner, { workspaceId: workspaceId ?? undefined, limit: SESSION_LIST_LIMIT }),
   };
-  await writeListCache(key, payload);
+  await writeSessionList(ctx.owner, workspaceId, payload);
   return payload;
 }
 

@@ -1,5 +1,5 @@
 import type { Workspace } from "@rag/contracts";
-import { invalidateWorkspaceList, listCacheKeys, readListCache, writeListCache } from "../cache/keys";
+import { invalidateWorkspaceList, readWorkspaceList, writeWorkspaceList } from "../cache/workspace-list";
 import { listDocumentIds } from "../db/documents";
 import {
   createWorkspace,
@@ -21,19 +21,18 @@ import { assertUuid } from "./ids";
 
 /** Always non-empty: an owner gets a default base created on first contact. */
 export async function listOwnedWorkspaces(ctx: ServiceContext): Promise<{ workspaces: Workspace[] }> {
-  const key = listCacheKeys.workspaces(ctx.owner);
   /**
    * Read the cache first. The default base is only created on a miss, when the
    * list is empty anyway — so there is nothing stale to drop. Invalidating on
    * every read (as before) deleted the key moments before reading it back, so
    * this cache could never register a hit.
    */
-  const cached = await readListCache<{ workspaces: Workspace[] }>(key);
+  const cached = await readWorkspaceList(ctx.owner);
   if (cached && cached.workspaces.length > 0) return cached;
 
   await ensureDefaultWorkspace(ctx.owner);
   const payload = { workspaces: await listWorkspaces(ctx.owner) };
-  await writeListCache(key, payload);
+  await writeWorkspaceList(ctx.owner, payload);
   return payload;
 }
 

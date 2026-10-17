@@ -1,4 +1,4 @@
-import { cacheStats } from "../cache/redis";
+import { cacheStats } from "../cache/stats";
 import { env } from "../config/env";
 import { pingDatabase, poolStats } from "../db/pool";
 import { queueHealth } from "../queue/index";
