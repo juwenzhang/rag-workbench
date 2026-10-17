@@ -1,0 +1,172 @@
+/**
+ * Design tokens. Every colour in the app resolves through one of these.
+ *
+ * Two rules keep the dark theme honest:
+ *  - `--accent` is for text, icons and borders; `--accent-solid` is for filled
+ *    surfaces that carry white text. In light mode they coincide; on a dark page
+ *    a readable accent is too light to sit under white type, so they diverge.
+ *  - `--text-inverse` stays white in both themes: it is only ever used on top of
+ *    a saturated fill.
+ *
+ * `data-theme` is set on <html> by the runtime (see lib/theme.ts) and always
+ * holds the *resolved* value — `system` is resolved before it is written, so
+ * there is no third branch in CSS.
+ */
+:root {
+  color-scheme: light;
+
+  /* Canvas and surfaces */
+  --bg: #f7f8fa;
+  --surface: #fff;
+  --surface-soft: #fafbfc;
+  --surface-muted: #f1f2f5;
+  --surface-sunken: #eceef4;
+  --surface-inset: #e6e8ee;
+  --surface-translucent: rgb(255 255 255 / 88%);
+  --surface-veil: rgb(255 255 255 / 72%);
+
+  /* Segmented controls: the selected segment has to read as raised, which means
+     brighter in the light theme and lighter-than-track in the dark one too. */
+  --control-track: #f1f2f5;
+  --control-active: #fff;
+
+  /* Lines */
+  --border-soft: #eef0f4;
+  --border: #e9ebf0;
+  --border-strong: #d6d8e2;
+
+  /* Type */
+  --text-strong: #303544;
+  --text-body: #454a58;
+  --text-muted: #6b7080;
+  --text-subtle: #9aa0ad;
+  --text-faint: #b0b4bf;
+  --text-divider: #d1d3db;
+  --text-inverse: #fff;
+
+  /* Accent */
+  --accent: #6e5bd4;
+  --accent-strong: #5d4ac6;
+  --accent-pale: #8b83cf;
+  --accent-solid: #6e5bd4;
+  --accent-solid-strong: #5d4ac6;
+  --accent-soft: #f0edff;
+  --accent-soft-strong: #f2efff;
+  --accent-line: #eeeaff;
+  --accent-line-strong: #cfc6f8;
+  --accent-gradient-from: #907bff;
+  --accent-gradient-to: #5c42c8;
+
+  /* Status */
+  --success: #168768;
+  --success-muted: #628e7e;
+  --success-soft: #eaf7f1;
+  --success-line: #d9f2e6;
+  --danger: #c84f58;
+  --danger-muted: #cf7f87;
+  --danger-solid: #d2545e;
+  --danger-solid-strong: #c24751;
+  --danger-soft: #fff0f1;
+  --danger-line: #f7dfe0;
+  --warning: #9a6b17;
+  --warning-soft: #fff6df;
+  --warning-line: #f2e2b8;
+  --info: #568cdb;
+  --info-soft: #edf4ff;
+  --info-line: #dde8f8;
+
+  /* Overlays */
+  --scrim: rgb(28 27 45 / 28%);
+  --scrim-soft: rgb(28 27 45 / 20%);
+  --focus-ring: rgb(113 88 223 / 22%);
+
+  /* Elevation. Shadows on a dark canvas have to come from darkness, not tint. */
+  --shadow-xs: 0 2px 6px rgb(31 35 53 / 1.5%);
+  --shadow-sm: 0 4px 14px rgb(55 42 108 / 4%);
+  --shadow-md: 0 6px 18px rgb(70 55 150 / 4.5%);
+  --shadow-lg: 0 8px 24px rgb(35 40 69 / 3.5%);
+  --shadow-xl: 0 16px 34px rgb(40 32 80 / 12%);
+  --shadow-scrim: 0 24px 60px rgb(32 35 55 / 22%);
+  --shadow-drawer: -10px 0 35px rgb(30 28 60 / 10%);
+  --shadow-accent: 0 4px 12px rgb(108 90 210 / 20%);
+  --shadow-accent-sm: 0 3px 8px rgb(95 77 196 / 12%);
+  --shadow-danger: 0 4px 12px rgb(200 78 90 / 20%);
+  --ring-accent: 0 0 0 3px rgb(113 88 223 / 7%);
+  --ring-success: 0 0 0 3px rgb(44 180 140 / 11%);
+  --ring-surface: 0 0 0 3px #faf9ff;
+  --ring-surface-lg: 0 0 0 8px #faf9ff;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0f1014;
+  --surface: #171921;
+  --surface-soft: #1b1d26;
+  --surface-muted: #20232d;
+  --surface-sunken: #252833;
+  --surface-inset: #2b2f3a;
+  --surface-translucent: rgb(23 25 33 / 88%);
+  --surface-veil: rgb(15 16 20 / 78%);
+  --control-track: #1b1d26;
+  --control-active: #363a47;
+
+  --border-soft: #23262f;
+  --border: #2e313c;
+  --border-strong: #424653;
+
+  --text-strong: #f3f4f9;
+  --text-body: #cfd3dd;
+  --text-muted: #9ba2b2;
+  --text-subtle: #7b8394;
+  --text-faint: #616978;
+  --text-divider: #454a57;
+
+  --accent: #a99bf7;
+  --accent-strong: #c4b9ff;
+  --accent-pale: #8d80dd;
+  --accent-solid: #6f5ad9;
+  --accent-solid-strong: #5b48c0;
+  --accent-soft: #241f3b;
+  --accent-soft-strong: #2c2647;
+  --accent-line: #352d56;
+  --accent-line-strong: #4a3f7a;
+  --accent-gradient-from: #7f6ce8;
+  --accent-gradient-to: #4f3bb0;
+
+  --success: #48c79d;
+  --success-muted: #7fa697;
+  --success-soft: #123028;
+  --success-line: #1d453a;
+  --danger: #ef7d84;
+  --danger-muted: #c58d94;
+  --danger-solid: #c94f58;
+  --danger-solid-strong: #b3444d;
+  --danger-soft: #331a1d;
+  --danger-line: #4e272c;
+  --warning: #dcae54;
+  --warning-soft: #2f2513;
+  --warning-line: #4a3a1a;
+  --info: #79a8ec;
+  --info-soft: #16243a;
+  --info-line: #243a5c;
+
+  --scrim: rgb(0 0 0 / 62%);
+  --scrim-soft: rgb(0 0 0 / 42%);
+  --focus-ring: rgb(169 155 247 / 30%);
+
+  --shadow-xs: 0 1px 3px rgb(0 0 0 / 40%);
+  --shadow-sm: 0 4px 14px rgb(0 0 0 / 38%);
+  --shadow-md: 0 6px 18px rgb(0 0 0 / 42%);
+  --shadow-lg: 0 8px 24px rgb(0 0 0 / 45%);
+  --shadow-xl: 0 16px 34px rgb(0 0 0 / 50%);
+  --shadow-scrim: 0 24px 60px rgb(0 0 0 / 65%);
+  --shadow-drawer: -10px 0 35px rgb(0 0 0 / 45%);
+  --shadow-accent: 0 4px 14px rgb(0 0 0 / 45%);
+  --shadow-accent-sm: 0 3px 8px rgb(0 0 0 / 40%);
+  --shadow-danger: 0 4px 14px rgb(0 0 0 / 45%);
+  --ring-accent: 0 0 0 3px rgb(169 155 247 / 12%);
+  --ring-success: 0 0 0 3px rgb(72 199 157 / 14%);
+  --ring-surface: 0 0 0 3px #1b1d26;
+  --ring-surface-lg: 0 0 0 8px #1b1d26;
+}

@@ -22,6 +22,7 @@ import { Topbar } from "./components/Topbar";
 import { api, identity, type LlmConfig, workspace } from "./lib/api";
 import { formatBytes } from "./lib/format";
 import { isActive } from "./lib/pipeline";
+import { applyTheme, readThemeMode, resolveTheme, storeThemeMode, type ThemeMode, watchSystemTheme } from "./lib/theme";
 import type { ChatMessage, Notice as NoticeState } from "./types";
 
 /** What the delete confirmation is currently asking about. */
@@ -62,6 +63,12 @@ export default function App() {
   const [isUploading, setIsUploading] = useState(false);
   const [loadingDocuments, setLoadingDocuments] = useState(true);
   const [notice, setNotice] = useState<NoticeState | null>(null);
+  /**
+   * A viewer preference, not server state: stored locally and applied directly
+   * to <html data-theme>. `system` is resolved before it reaches the DOM, so
+   * the CSS layer only ever sees a concrete light/dark value.
+   */
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => readThemeMode());
   const [activeSource, setActiveSource] = useState<ChatSource | null>(null);
   const [viewing, setViewing] = useState<DocumentRecord | null>(null);
   const [query, setQuery] = useState("");
@@ -197,6 +204,17 @@ export default function App() {
     const healthTimer = window.setInterval(() => void refreshHealth(), 15000);
     return () => window.clearInterval(healthTimer);
   }, [refreshHealth]);
+
+  useEffect(() => {
+    applyTheme(resolveTheme(themeMode));
+    storeThemeMode(themeMode);
+  }, [themeMode]);
+
+  // While following the OS, stay in step when it flips under us.
+  useEffect(() => {
+    if (themeMode !== "system") return;
+    return watchSystemTheme(applyTheme);
+  }, [themeMode]);
 
   const hasPending = documents.some(isActive);
   /**
@@ -514,6 +532,8 @@ export default function App() {
             void refreshDocuments();
             void refreshHealth();
           }}
+          themeMode={themeMode}
+          onThemeChange={setThemeMode}
         />
 
         <div className="main-content">

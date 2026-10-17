@@ -12,10 +12,10 @@
   width: 100%;
   padding: 10px 11px;
   margin-bottom: 9px;
-  border: 1px dashed #cdc4fb;
+  border: 1px dashed var(--accent-line-strong);
   border-radius: 11px;
-  background: #fbfaff;
-  color: #5b4bb8;
+  background: var(--surface-soft);
+  color: var(--accent);
   font-size: 12px;
   font-weight: 650;
   transition: 0.18s ease;
@@ -23,8 +23,8 @@
 
 .new-session-button:hover {
   border-style: solid;
-  border-color: #a596f7;
-  background: #f2eeff;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .new-session-icon {
@@ -33,7 +33,7 @@
   width: 26px;
   height: 26px;
   border-radius: 8px;
-  background: #ece7ff;
+  background: var(--accent-soft);
 }
 
 .session-list {
@@ -57,12 +57,12 @@
 }
 
 .session-row:hover {
-  background: #f5f4fa;
+  background: var(--surface-soft);
 }
 
 .session-row-active {
-  border-color: #ded7fb;
-  background: #f4f1ff;
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
 }
 
 .session-row-icon {
@@ -72,13 +72,13 @@
   height: 26px;
   flex: 0 0 26px;
   border-radius: 8px;
-  color: #8f82cf;
-  background: #f0edfa;
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .session-row-active .session-row-icon {
-  color: #fff;
-  background: #7a67d8;
+  color: var(--text-inverse);
+  background: var(--accent-solid);
 }
 
 .session-row-copy {
@@ -93,7 +93,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #3d4252;
+  color: var(--text-body);
   font-size: 12px;
   font-weight: 650;
 }
@@ -102,13 +102,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #969aa7;
+  color: var(--text-subtle);
   font-size: 10px;
 }
 
 /* Higher specificity than `.session-row-copy small`, so no !important is needed. */
 .session-row-copy .session-row-scope {
-  color: #8b83cf;
+  color: var(--accent);
   font-size: 9px;
 }
 
@@ -125,12 +125,12 @@
 
 .session-empty {
   padding: 8px 10px;
-  color: #9aa0ad;
+  color: var(--text-subtle);
   font-size: 11px;
 }
 
 .icon-button.danger {
-  color: #b9575f;
+  color: var(--danger);
 }
 
 /* Long-term memory */
@@ -140,25 +140,25 @@
   gap: 6px;
   padding: 0 10px;
   min-height: 30px;
-  border: 1px solid #e6e1fb;
+  border: 1px solid var(--accent-line);
   border-radius: 8px;
-  background: #faf9ff;
-  color: #6c5ac9;
+  background: var(--surface-soft);
+  color: var(--accent);
   font-size: 10.5px;
   font-weight: 650;
   transition: 0.16s ease;
 }
 
 .memory-chip:hover {
-  border-color: #bdb0f7;
-  background: #f2eeff;
+  border-color: var(--accent-line-strong);
+  background: var(--accent-soft);
 }
 
 .memory-chip-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #7c67e0;
+  background: var(--accent-solid);
 }
 
 .memory-explainer {
@@ -166,10 +166,10 @@
   align-items: flex-start;
   gap: 8px;
   padding: 12px 13px;
-  border: 1px solid #eae6ff;
+  border: 1px solid var(--accent-line);
   border-radius: 10px;
-  background: #faf9ff;
-  color: #6f6aa0;
+  background: var(--surface-soft);
+  color: var(--accent);
   font-size: 10.5px;
   line-height: 1.7;
 }
@@ -188,7 +188,7 @@
   align-items: center;
   gap: 6px;
   margin-bottom: 9px;
-  color: #7c8190;
+  color: var(--text-muted);
   font-size: 10.5px;
   font-weight: 700;
 }
@@ -197,8 +197,8 @@
   margin: 0;
   padding: 14px 15px;
   border-radius: 10px;
-  background: #f7f8fb;
-  color: #4d5361;
+  background: var(--surface-soft);
+  color: var(--text-body);
   font-size: 11.5px;
   line-height: 1.85;
   white-space: pre-wrap;
@@ -207,7 +207,7 @@
 
 .memory-placeholder {
   margin: 0;
-  color: #a0a5b2;
+  color: var(--text-subtle);
   font-size: 11px;
 }
 
@@ -222,10 +222,10 @@
 
 .memory-fact-list li {
   padding: 9px 12px;
-  border: 1px solid #eeeaff;
+  border: 1px solid var(--accent-line);
   border-radius: 9px;
-  background: #fcfbff;
-  color: #5f5596;
+  background: var(--surface-soft);
+  color: var(--accent);
   font-size: 11px;
   line-height: 1.6;
 }

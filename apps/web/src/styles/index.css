@@ -2,6 +2,7 @@
  * Style entry point. Split by feature area; import order matters only where two
  * files target the same selector (later wins), so keep the order below stable.
  */
+@import "./theme.css";
 @import "./base.css";
 @import "./layout.css";
 @import "./sessions.css";

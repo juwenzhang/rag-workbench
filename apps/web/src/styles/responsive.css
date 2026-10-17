@@ -39,7 +39,7 @@
     min-height: auto;
     padding: 13px 15px;
     border-right: 0;
-    border-bottom: 1px solid #e9ebf0;
+    border-bottom: 1px solid var(--border);
   }
 
   .brand-lockup {

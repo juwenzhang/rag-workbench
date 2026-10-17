@@ -6,6 +6,23 @@
     <meta name="theme-color" content="#f7f8fa" />
     <meta name="description" content="Local-first RAG knowledge workspace powered by LangChain.js, Ollama and DeepSeek." />
     <title>Knowledge Studio · RAG Workbench</title>
+    <script>
+      /**
+       * Runs before the first paint so a dark-theme visitor never sees a white
+       * flash. Mirrors lib/theme.ts: stored choice wins, `system` (and a missing
+       * value) follows the OS. React re-applies it once mounted.
+       */
+      (() => {
+        const dark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
+        let mode = "system";
+        try {
+          mode = window.localStorage.getItem("rag-workbench.theme") || "system";
+        } catch {
+          /* storage blocked: fall back to the OS preference */
+        }
+        document.documentElement.dataset.theme = mode === "light" || mode === "dark" ? mode : dark() ? "dark" : "light";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

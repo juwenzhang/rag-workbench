@@ -2,19 +2,11 @@
 
 :root {
   font-family: "DM Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #252a36;
-  background: #f6f7f9;
+  color: var(--text-body);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizelegibility;
   -webkit-font-smoothing: antialiased;
-  --text: #252a36;
-  --muted: #818796;
-  --line: #eceef2;
-  --panel: #fff;
-  --violet: #7158df;
-  --violet-dark: #5841c4;
-  --violet-soft: #f0edff;
-  --green: #168768;
 }
 
 * {
@@ -45,7 +37,7 @@ button:disabled {
 button:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid rgb(113 88 223 / 22%);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

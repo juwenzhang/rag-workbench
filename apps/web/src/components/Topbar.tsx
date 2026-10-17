@@ -1,6 +1,8 @@
 import { providerMeta } from "@rag/contracts";
 import { KeyRound, RefreshCw, Sparkles } from "lucide-react";
 import type { LlmConfig } from "../lib/api";
+import type { ThemeMode } from "../lib/theme";
+import { ThemeSwitcher } from "./ThemeSwitcher";
 
 interface TopbarProps {
   onRefresh: () => void;
@@ -8,9 +10,11 @@ interface TopbarProps {
   hasKey: boolean;
   llm: LlmConfig;
   onOpenSetup: () => void;
+  themeMode: ThemeMode;
+  onThemeChange: (mode: ThemeMode) => void;
 }
 
-export function Topbar({ onRefresh, userName, hasKey, llm, onOpenSetup }: TopbarProps) {
+export function Topbar({ onRefresh, userName, hasKey, llm, onOpenSetup, themeMode, onThemeChange }: TopbarProps) {
   const initial = userName.trim().slice(0, 1).toUpperCase() || "?";
   const meta = providerMeta(llm.provider);
 
@@ -46,6 +50,7 @@ export function Topbar({ onRefresh, userName, hasKey, llm, onOpenSetup }: Topbar
           </span>
           <KeyRound size={13} className="muted-icon" />
         </button>
+        <ThemeSwitcher mode={themeMode} onChange={onThemeChange} />
         <button type="button" className="icon-button" title="刷新文档" onClick={onRefresh}>
           <RefreshCw size={16} />
         </button>
